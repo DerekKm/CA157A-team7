@@ -64,11 +64,11 @@ public class LoginServlet extends HttpServlet {
         try {
             UserDAO.UserAccount account =
                 userDAO.findByUsername(username.trim());
-
+            	
             if (account == null ||
                     !PasswordUtil.verifyPassword(
                         password, account.passwordHash())) {
-
+            	
                 showError(request, response);
                 return;
             }

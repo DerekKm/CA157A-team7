@@ -42,7 +42,9 @@
                 <a href="<%= ctx %>/index.jsp">Home</a>
                 <a href="<%= ctx %>/media">Browse</a>
                 <a href="#featured">Featured</a>
-                <a href="#how-it-works">About</a>
+                <a href="<%= ctx %>/groups">Groups</a>
+                <a href="<%= ctx %>/friends">Friends</a>
+                <a href="#how-it-works">About</a>            
             </nav>
 
             <div class="sp-account">
@@ -401,6 +403,23 @@
                             <p>
                                 Update the episode, season,
                                 or chapter you're currently on.
+                            </p>
+
+                        </a>
+
+                        <!-- FRIENDS -->
+                        <a class="sp-feature sp-feature-link"
+                           href="<%= ctx %>/friends">
+
+                            <span class="sp-feature-number">
+                                04
+                            </span>
+
+                            <h3>Manage Friends →</h3>
+
+                            <p>
+                                Send friend requests, respond to invitations,
+                                and see the people you're connected with.
                             </p>
 
                         </a>
