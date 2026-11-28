@@ -45,15 +45,28 @@ abstract class FriendActionServlet extends HttpServlet {
         int targetId;
 
         try {
-            targetId = positiveId(
-                request.getParameter("friendId"));
-        } catch (IllegalArgumentException ex) {
+            String friendUsername = request.getParameter("friendUsername");
 
+            if (friendUsername != null && !friendUsername.isBlank()) {
+                UserDAO.UserAccount target =
+                    new UserDAO().findByUsername(friendUsername.trim());
+
+                if (target == null) {
+                    response.sendRedirect(
+                        request.getContextPath() + "/friends?status=notfound");
+                    return;
+                }
+                targetId = target.userId();
+            } else {
+                // Accept/reject/remove forms use the resolved ID internally.
+                targetId = positiveId(request.getParameter("friendId"));
+            }
+        } catch (IllegalArgumentException ex) {
             response.sendRedirect(
-                request.getContextPath() +
-                "/friends?status=invalid"
-            );
+                request.getContextPath() + "/friends?status=invalid");
             return;
+        } catch (SQLException | ClassNotFoundException ex) {
+            throw new ServletException("Unable to find the requested user.", ex);
         }
 
         try {
