@@ -124,6 +124,7 @@
             </form>
 
             <div class="sp-auth-bottom">
+                <p>New to SamePage? <a href="<%= ctx %>/register">Create an account</a></p>
                 <p>
                     Just looking around?
                     <a href="<%= ctx %>/media">

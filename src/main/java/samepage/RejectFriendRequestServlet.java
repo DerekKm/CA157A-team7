@@ -20,6 +20,6 @@ public class RejectFriendRequestServlet
             new FriendshipDAO()
                 .rejectRequest(targetId, actorId);
 
-        return rejected ? "declined" : "missing";
+        return rejected ? "rejected" : "missing";
     }
 }

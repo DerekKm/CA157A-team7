@@ -227,6 +227,7 @@
 				<a href="<%= ctx %>/index.jsp#featured">Featured</a>
 				<a href="<%= ctx %>/groups">Groups</a>
                 <a href="<%= ctx %>/friends">Friends</a>
+                <a href="<%= ctx %>/profile">Profile</a>
             </nav>
 
             <div class="sp-account">

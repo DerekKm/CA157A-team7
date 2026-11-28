@@ -43,7 +43,7 @@
                 <a href="<%= ctx %>/media">Browse</a>
                 <a href="#featured">Featured</a>
                 <a href="<%= ctx %>/groups">Groups</a>
-                <a href="<%= ctx %>/friends">Friends</a>
+                <% if (loggedIn) { %><a href="<%= ctx %>/friends">Friends</a><% } %>
                 <a href="#how-it-works">About</a>            
             </nav>
 
@@ -51,10 +51,11 @@
 
                 <% if (loggedIn) { %>
 
-                    <a class="sp-btn sp-btn-outline"
-                       href="<%= ctx %>/my-list">
-                        My List
-                    </a>
+                    <a class="sp-btn sp-btn-outline" href="<%= ctx %>/my-list">My List</a>
+                    <a class="sp-login-link" href="<%= ctx %>/profile">Profile</a>
+                    <% if (activeSession != null && "admin".equalsIgnoreCase(String.valueOf(activeSession.getAttribute("role")))) { %>
+                        <a class="sp-login-link" href="<%= ctx %>/admin">Admin</a>
+                    <% } %>
 
                     <form action="<%= ctx %>/logout"
                           method="post">
@@ -66,10 +67,8 @@
 
                 <% } else { %>
 
-                    <a class="sp-login-link"
-                       href="<%= ctx %>/login">
-                        Log In
-                    </a>
+                    <a class="sp-login-link" href="<%= ctx %>/login">Log In</a>
+                    <a class="sp-login-link" href="<%= ctx %>/register">Register</a>
 
                     <a class="sp-btn sp-btn-small"
                        href="<%= ctx %>/login">
@@ -403,23 +402,6 @@
                             <p>
                                 Update the episode, season,
                                 or chapter you're currently on.
-                            </p>
-
-                        </a>
-
-                        <!-- FRIENDS -->
-                        <a class="sp-feature sp-feature-link"
-                           href="<%= ctx %>/friends">
-
-                            <span class="sp-feature-number">
-                                04
-                            </span>
-
-                            <h3>Manage Friends →</h3>
-
-                            <p>
-                                Send friend requests, respond to invitations,
-                                and see the people you're connected with.
                             </p>
 
                         </a>

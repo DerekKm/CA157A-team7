@@ -11,6 +11,7 @@ public class Media {
     private String releaseYear;
     private String coverImageUrl;
     private int totalSeasons;
+    private String genre;
 
     public Media() {
     }
@@ -18,7 +19,7 @@ public class Media {
     public Media(int mediaId, String title, String mediaType,
                  String creator, String series, String description,
                  String releaseYear, String coverImageUrl,
-                 int totalSeasons) {
+                 int totalSeasons, String genre) {
 
         this.mediaId = mediaId;
         this.title = title;
@@ -29,6 +30,7 @@ public class Media {
         this.releaseYear = releaseYear;
         this.coverImageUrl = coverImageUrl;
         this.totalSeasons = totalSeasons;
+        this.genre = genre;
     }
 
     public int getMediaId() {
@@ -101,5 +103,13 @@ public class Media {
 
     public void setTotalSeasons(int totalSeasons) {
         this.totalSeasons = totalSeasons;
+    }
+    
+    public String getGenre() {
+    	return genre;
+    }
+    
+    public void setGenre(String genre) {
+    	this.genre = genre;
     }
 }

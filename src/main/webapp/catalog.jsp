@@ -25,9 +25,15 @@
 
     List<Media> mediaList =
         (List<Media>) request.getAttribute("mediaList");
+    List<String> genres =
+        (List<String>) request.getAttribute("genres");
 
-    String searchText =
-        (String) request.getAttribute("searchText");
+    String searchText = (String) request.getAttribute("searchText");
+    String selectedType = (String) request.getAttribute("selectedType");
+    String selectedGenre = (String) request.getAttribute("selectedGenre");
+    String selectedCreator = (String) request.getAttribute("selectedCreator");
+    String selectedSeries = (String) request.getAttribute("selectedSeries");
+    String selectedYear = (String) request.getAttribute("selectedYear");
 
     HttpSession activeSession = request.getSession(false);
 
@@ -71,35 +77,83 @@
         }
 
         .catalog-search {
-            display: flex;
-            gap: 10px;
-            max-width: 650px;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(180px, 1fr));
+            align-items: end;
+            gap: 16px;
+            padding: 22px;
+            max-width: 1050px;
             margin-bottom: 40px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
         }
 
-        .catalog-search input {
-            flex: 1;
+        .search-field {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
             min-width: 0;
-            padding: 14px 18px;
-            background: var(--surface);
+        }
+
+        .search-field label {
+            color: var(--text);
+            font-size: 13px;
+            font-weight: 750;
+        }
+
+        .search-help {
+            min-height: 34px;
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        .catalog-search input,
+        .catalog-search select {
+            width: 100%;
+            min-width: 0;
+            min-height: 46px;
+            padding: 12px 13px;
+            background: #101a2b;
             color: var(--text);
             border: 1px solid var(--border);
-            border-radius: 10px;
+            border-radius: 9px;
             outline: none;
         }
 
-        .catalog-search input:focus {
+        .catalog-search input:focus,
+        .catalog-search select:focus {
             border-color: var(--accent);
         }
 
         .catalog-search button {
+            min-height: 46px;
             background: var(--accent);
             color: #091120;
             border: none;
-            border-radius: 10px;
+            border-radius: 9px;
             padding: 12px 24px;
-            font-weight: 700;
+            font-weight: 750;
             cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .catalog-search button:hover {
+            background: #acc2ff;
+        }
+
+        .search-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            grid-column: 1 / -1;
+        }
+
+        .search-reset {
+            color: var(--accent);
+            font-size: 13px;
+            font-weight: 700;
         }
 
         .catalog-results-heading {
@@ -203,8 +257,26 @@
             border-radius: 12px;
         }
 
+        @media (max-width: 850px) {
+            .catalog-search {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .search-actions {
+                grid-column: 1 / -1;
+            }
+        }
+
         @media (max-width: 600px) {
             .catalog-search {
+                grid-template-columns: 1fr;
+                padding: 17px;
+            }
+            .search-help {
+                min-height: 0;
+            }
+            .search-actions {
+                grid-column: auto;
+                align-items: stretch;
                 flex-direction: column;
             }
         }
@@ -230,17 +302,18 @@
 				<a href="<%= ctx %>/media">Browse</a>
 				<a href="<%= ctx %>/index.jsp#featured">Featured</a>
 				<a href="<%= ctx %>/groups">Groups</a>
-                <a href="<%= ctx %>/friends">Friends</a>
+                <% if (loggedIn) { %><a href="<%= ctx %>/friends">Friends</a><% } %>
             </nav>
 
             <div class="sp-account">
 
                 <% if (loggedIn) { %>
 
-                    <a class="sp-btn sp-btn-outline"
-                       href="<%= ctx %>/my-list">
-                        My List
-                    </a>
+                    <a class="sp-btn sp-btn-outline" href="<%= ctx %>/my-list">My List</a>
+                    <a class="sp-login-link" href="<%= ctx %>/profile">Profile</a>
+                    <% if (activeSession != null && "admin".equalsIgnoreCase(String.valueOf(activeSession.getAttribute("role")))) { %>
+                        <a class="sp-login-link" href="<%= ctx %>/admin">Admin</a>
+                    <% } %>
 
                     <form action="<%= ctx %>/logout"
                           method="post">
@@ -252,10 +325,8 @@
 
                 <% } else { %>
 
-                    <a class="sp-login-link"
-                       href="<%= ctx %>/login">
-                        Log In
-                    </a>
+                    <a class="sp-login-link" href="<%= ctx %>/login">Log In</a>
+                    <a class="sp-login-link" href="<%= ctx %>/register">Register</a>
 
                     <a class="sp-btn sp-btn-small"
                        href="<%= ctx %>/login">
@@ -288,23 +359,145 @@
                   method="get"
                   action="<%= ctx %>/media">
 
-                <input
-                    type="search"
-                    name="q"
-                    placeholder="Search by title..."
-                    value="<%= escapeHtml(searchText) %>"
-                    aria-label="Search media">
+                <div class="search-field">
+                    <label for="media-query">Title</label>
+                    <input id="media-query"
+                           type="search"
+                           name="q"
+                           value="<%= escapeHtml(searchText) %>"
+                           placeholder="e.g. Dune, Interstellar, Arcane"
+                           aria-describedby="title-help">
+                    <span class="search-help" id="title-help">
+                        Enter all or part of the title. Leave blank to browse everything.
+                    </span>
+                </div>
 
-                <button type="submit">
-                    Search
-                </button>
+                <div class="search-field">
+                    <label for="media-type">Media category</label>
+                    <select id="media-type" name="type" aria-describedby="type-help">
+                        <option value="">All categories</option>
+                        <option value="tv_show" <%= "tv_show".equals(selectedType) ? "selected" : "" %>>TV shows</option>
+                        <option value="movie" <%= "movie".equals(selectedType) ? "selected" : "" %>>Movies</option>
+                        <option value="animated_show" <%= "animated_show".equals(selectedType) ? "selected" : "" %>>Animated shows</option>
+                        <option value="book" <%= "book".equals(selectedType) ? "selected" : "" %>>Books</option>
+                    </select>
+                    <span class="search-help" id="type-help">
+                        Choose the kind of media you want to see.
+                    </span>
+                </div>
+
+                <div class="search-field">
+                    <label for="media-creator">Author / Creator</label>
+                    <input id="media-creator"
+                           type="search"
+                           name="creator"
+                           value="<%= escapeHtml(selectedCreator) %>"
+                           placeholder="e.g. Frank Herbert">
+                    <span class="search-help">
+                        Find media by its listed author or creator.
+                    </span>
+                </div>
+
+                <div class="search-field">
+                    <label for="media-series">Series</label>
+                    <input id="media-series"
+                           type="search"
+                           name="series"
+                           value="<%= escapeHtml(selectedSeries) %>"
+                           placeholder="e.g. Dune">
+                    <span class="search-help">
+                        Search by a series or franchise name.
+                    </span>
+                </div>
+
+                <div class="search-field">
+                    <label for="media-year">Release year</label>
+                    <input id="media-year"
+                           type="search"
+                           name="year"
+                           value="<%= escapeHtml(selectedYear) %>"
+                           placeholder="e.g. 2021">
+                    <span class="search-help">
+                        Enter a full year or part of a year.
+                    </span>
+                </div>
+
+                <div class="search-field">
+                    <label for="media-genre">Genre</label>
+                    <select id="media-genre" name="genre">
+                        <option value="">All genres</option>
+                        <% if (genres != null) {
+                            for (String genreOption : genres) { %>
+                                <option value="<%= escapeHtml(genreOption) %>"
+                                    <%= genreOption.equals(selectedGenre) ? "selected" : "" %>>
+                                    <%= escapeHtml(genreOption) %>
+                                </option>
+                        <%  }
+                           } %>
+                    </select>
+                    <span class="search-help">
+                        Narrow results by genre, or leave as “All genres”.
+                    </span>
+                </div>
+
+                <div class="search-actions">
+                    <button type="submit">Search catalog</button>
+                    <a class="search-reset" href="<%= ctx %>/media">Clear filters</a>
+                </div>
             </form>
 
+            <script>
+                (function () {
+                    const typeSelect = document.getElementById("media-type");
+                    const titleInput = document.getElementById("media-query");
+                    const titleHelp = document.getElementById("title-help");
+
+                    const titleGuidance = {
+                        tv_show: {
+                            placeholder: "e.g. The Queen's Gambit",
+                            help: "Enter the name of the TV show."
+                        },
+                        movie: {
+                            placeholder: "e.g. Interstellar",
+                            help: "Enter the name of the movie."
+                        },
+                        animated_show: {
+                            placeholder: "e.g. Arcane or Frieren",
+                            help: "Enter the name of the animated show or anime."
+                        },
+                        book: {
+                            placeholder: "e.g. Dune or The Hobbit",
+                            help: "Enter the book's title."
+                        },
+                        "": {
+                            placeholder: "e.g. Dune, Interstellar, Arcane",
+                            help: "Enter all or part of the title. Leave blank to browse everything."
+                        }
+                    };
+
+                    function updateTitleGuidance() {
+                        const guidance = titleGuidance[typeSelect.value] || titleGuidance[""];
+                        titleInput.placeholder = guidance.placeholder;
+                        titleHelp.textContent = guidance.help;
+                    }
+
+                    typeSelect.addEventListener("change", updateTitleGuidance);
+                    updateTitleGuidance();
+                })();
+            </script>
+
+            <% if (request.getAttribute("searchError") != null) { %>
+                <div class="sp-alert" role="alert"><%= escapeHtml(request.getAttribute("searchError")) %></div>
+            <% } %>
+
             <h2 class="catalog-results-heading">
-                <%= searchText != null &&
-                    !searchText.isBlank()
-                    ? "Search Results"
-                    : "Browse All Media" %>
+                <%= (searchText != null && !searchText.isBlank())
+                    || (selectedCreator != null && !selectedCreator.isBlank())
+                    || (selectedSeries != null && !selectedSeries.isBlank())
+                    || (selectedYear != null && !selectedYear.isBlank())
+                    || (selectedType != null && !selectedType.isBlank())
+                    || (selectedGenre != null && !selectedGenre.isBlank())
+                    ? "Search Results" : "Browse All Media" %>
             </h2>
 
             <!-- DATABASE RESULTS -->
@@ -333,6 +526,11 @@
                             <strong>Creator:</strong>
                             <%= escapeHtml(
                                 media.getCreator()) %>
+                        </p>
+
+                        <p>
+                            <strong>Genre:</strong>
+                            <%= escapeHtml(media.getGenre()) %>
                         </p>
 
                         <p>

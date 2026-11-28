@@ -145,6 +145,7 @@
                 <a href="<%= ctx %>/media">Browse</a>
                 <a href="<%= ctx %>/groups">Groups</a>
                 <a href="<%= ctx %>/friends">Friends</a>
+                <a href="<%= ctx %>/profile">Profile</a>
             </nav>
 
             <!-- TOP-RIGHT ACCOUNT BUTTONS -->

@@ -64,11 +64,11 @@ public class LoginServlet extends HttpServlet {
         try {
             UserDAO.UserAccount account =
                 userDAO.findByUsername(username.trim());
-            	
+
             if (account == null ||
                     !PasswordUtil.verifyPassword(
                         password, account.passwordHash())) {
-            	
+
                 showError(request, response);
                 return;
             }
@@ -90,6 +90,7 @@ public class LoginServlet extends HttpServlet {
             session.setAttribute(
                 "username", account.username()
             );
+            session.setAttribute("role", account.role());
 
             // Session expires after 30 minutes of inactivity.
             session.setMaxInactiveInterval(30 * 60);

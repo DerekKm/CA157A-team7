@@ -30,7 +30,7 @@
                 return "You cannot send a request to yourself.";
             case "accepted":
                 return "Friend request accepted.";
-            case "declined":
+            case "rejected":
                 return "Friend request declined.";
             case "removed":
                 return "Friend removed.";
@@ -50,11 +50,6 @@
 
     Integer currentUserId =
         (Integer) request.getAttribute("currentUserId");
-
-    if (currentUserId == null) {
-        response.sendRedirect(ctx + "/friends");
-        return;
-    }
 
     List<Friendship> friends =
         (List<Friendship>) request.getAttribute("friends");
@@ -104,6 +99,7 @@
                 <a href="<%= ctx %>/media">Browse</a>
                 <a href="<%= ctx %>/groups">Groups</a>
                 <a href="<%= ctx %>/friends">Friends</a>
+                <a href="<%= ctx %>/profile">Profile</a>
             </nav>
 
             <div class="sp-account">
@@ -210,11 +206,7 @@
                                 <div class="sp-friend-info">
 
                                     <span class="sp-friend-name">
-                                        <% if (r.getUsername() != null && !r.getUsername().isBlank()) { %>
-                                            <%= escapeHtml(r.getUsername()) %>
-                                        <% } else { %>
-                                            User #<%= requesterId %>
-                                        <% } %>
+                                        User #<%= requesterId %>
                                     </span>
 
                                     <span class="sp-friend-meta">
@@ -292,11 +284,7 @@
                                 <div class="sp-friend-info">
 
                                     <span class="sp-friend-name">
-                                        <% if (f.getUsername() != null && !f.getUsername().isBlank()) { %>
-                                            <%= escapeHtml(f.getUsername()) %>
-                                        <% } else { %>
-                                            User #<%= friendId %>
-                                        <% } %>
+                                        User #<%= friendId %>
                                     </span>
 
                                     <span class="sp-friend-meta">

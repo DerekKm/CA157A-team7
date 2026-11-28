@@ -251,6 +251,7 @@
                 <a href="<%= ctx %>/media">Browse</a>
                 <a href="<%= ctx %>/groups">Groups</a>
                 <a href="<%= ctx %>/friends">Friends</a>
+                <a href="<%= ctx %>/profile">Profile</a>
             </nav>
 
             <!-- TOP-RIGHT ACCOUNT BUTTONS -->
@@ -385,6 +386,10 @@
 			                                ·
 			                                <%= escapeHtml(media.getCreator()) %>
 			                            </p>
+
+                                        <p class="gm-meta">
+                                            Genre: <%= escapeHtml(media.getGenre()) %>
+                                        </p>
 			                        </div>
 			
 			                        <!-- ADD MEDIA -->
@@ -458,6 +463,10 @@
 
                             <p class="gm-meta">
                                 <%= escapeHtml(media.getDescription()) %>
+                            </p>
+
+                            <p class="gm-meta">
+                                Genre: <%= escapeHtml(media.getGenre()) %>
                             </p>
 
                             <% if (canEdit) { %>

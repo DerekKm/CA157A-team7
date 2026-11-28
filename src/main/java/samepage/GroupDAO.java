@@ -225,7 +225,8 @@ public List<Media> getAvailableMedia(int groupId, String search)
                     rs.getString("description"),
                     rs.getString("release_year"),
                     rs.getString("cover_image_url"),
-                    rs.getInt("total_seasons")
+                    rs.getInt("total_seasons"),
+                    rs.getString("genre")
                 ));
             }
         }
@@ -257,7 +258,8 @@ public List<Media> getAvailableMedia(int groupId, String search)
                         rs.getString("description"),
                         rs.getString("release_year"),
                         rs.getString("cover_image_url"),
-                        rs.getInt("total_seasons")
+                        rs.getInt("total_seasons"),
+                        rs.getString("genre")
                     );
 
                     media.add(item);
@@ -467,5 +469,117 @@ public List<Media> getAvailableMedia(int groupId, String search)
                 con.setAutoCommit(true);
             }
         }
+    }
+
+    public List<GroupInfo> getAllGroups() throws SQLException, ClassNotFoundException {
+    	String sql = "SELECT * "
+    			+ "FROM mediagroup ;";
+    	ArrayList<GroupInfo> groups = new ArrayList<>();
+    	try(Connection con = DatabaseCon.getConnection();
+    		PreparedStatement stmt = con.prepareStatement(sql);
+    		ResultSet rs = stmt.executeQuery())
+    	{
+    		 while (rs.next()) 
+    		 {
+                 groups.add(new GroupInfo(
+                     rs.getInt("group_id"),
+                     rs.getString("name"),
+                     rs.getString("description")
+                 ));
+             }
+    		
+    	}
+        return groups;
+    }
+
+    public boolean deleteGroup(int groupId) throws SQLException, ClassNotFoundException {
+    	String getThreadsSql = "SELECT thread_id "
+    						 + "FROM discussionthread "
+    						 + "WHERE group_id = ?; ";
+    	
+    	String messageSql = "DELETE FROM message "
+    					  + "WHERE thread_id = ?; ";
+    	
+    	String threadSql = "DELETE FROM discussionthread "
+    					 + "WHERE group_id = ?; ";
+    	
+    	String sharesSql = "DELETE FROM shares "
+    					 + "WHERE group_id = ?; ";
+    	
+    	String announcementSql = "DELETE FROM announcement "
+    						   + "WHERE group_id = ?; ";
+    	
+    	String groupRoleSql = "DELETE FROM grouprole "
+    						+ "WHERE group_id = ?; ";
+    	
+    	String membershipSql = "DELETE FROM groupmembership "
+    						+  "WHERE group_id = ?; ";
+    	
+    	String groupSql = "DELETE FROM mediagroup "
+    					+ "WHERE group_id = ?";
+    	
+    	try(Connection con = DatabaseCon.getConnection();)
+    	{
+    		con.setAutoCommit(false);
+    		try 
+    		{	
+    			//Delete messages
+    			try(PreparedStatement stmt = con.prepareStatement(getThreadsSql)){
+    				stmt.setInt(1, groupId);
+    				
+    				try(ResultSet rs = stmt.executeQuery();
+    					PreparedStatement innerStmt = con.prepareStatement(messageSql)){
+    					while(rs.next()) {
+    						innerStmt.setInt(1, rs.getInt(1));
+    						innerStmt.executeUpdate();
+    					}
+    				}
+    			}
+    			
+    			//Delete threads
+    			try(PreparedStatement stmt = con.prepareStatement(threadSql)){
+    				stmt.setInt(1, groupId);
+    				stmt.executeUpdate();
+    			}
+    			
+    			//Delete shares
+    			try(PreparedStatement stmt = con.prepareStatement(sharesSql)){
+    				stmt.setInt(1, groupId);
+    				stmt.executeUpdate();
+    			}
+    			
+    			//Delete Announcements
+    			try(PreparedStatement stmt = con.prepareStatement(announcementSql)){
+    				stmt.setInt(1, groupId);
+    				stmt.executeUpdate();
+    			}
+    			
+    			//Delete roles
+    			try(PreparedStatement stmt = con.prepareStatement(groupRoleSql)){
+    				stmt.setInt(1, groupId);
+    				stmt.executeUpdate();
+    			}
+    			
+    			//Delete membership
+    			try(PreparedStatement stmt = con.prepareStatement(membershipSql)){
+    				stmt.setInt(1, groupId);
+    				stmt.executeUpdate();
+    			}
+    			//Delete group
+    			try(PreparedStatement stmt = con.prepareStatement(groupSql)){
+    				stmt.setInt(1, groupId);
+    				int affectedRows = stmt.executeUpdate();
+    				if(affectedRows != 1) {
+    					con.rollback();
+    					return false;
+    				}
+    			}
+    			con.commit();
+				return true;
+    		}catch(SQLException e) {
+    			con.rollback();
+    			throw(e);
+    		}
+    	}
     }
 }
