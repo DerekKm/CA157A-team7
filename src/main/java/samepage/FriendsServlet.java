@@ -44,6 +44,23 @@ public class FriendsServlet extends HttpServlet {
             List<Friendship> requests =
                 dao.getPendingRequests(userId);
 
+            // Resolve IDs to usernames for display without changing the
+            // existing friendship queries. This uses the existing user lookup.
+            UserDAO users = new UserDAO();
+            for (Friendship friendship : friends) {
+                int friendId = friendship.getRequesterId() == userId
+                    ? friendship.getAddresseeId()
+                    : friendship.getRequesterId();
+                UserDAO.UserAccount friend = users.findById(friendId);
+                friendship.setUsername(friend == null ? null : friend.username());
+            }
+            for (Friendship friendship : requests) {
+                UserDAO.UserAccount requester =
+                    users.findById(friendship.getRequesterId());
+                friendship.setUsername(
+                    requester == null ? null : requester.username());
+            }
+
             request.setAttribute(
                 "currentUserId", userId);
 

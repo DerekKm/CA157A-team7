@@ -25,11 +25,12 @@ public class UserDAO {
     public UserAccount findByUsername(String username)
             throws SQLException, ClassNotFoundException {
     	
-    	//this is the sql query which is compiled as servlet and passed to be executed on database
+    	
         String sql = 
-            "SELECT user_id, username, password_hash " +
-            "FROM `user` WHERE username = ?";
-        //We select the userid username and password from the user table
+            "SELECT user_id, username, password_hash, role " +
+            "FROM user "
+          + "WHERE username = ?";
+       
         
         try (
             Connection con = DatabaseCon.getConnection();
@@ -44,7 +45,8 @@ public class UserDAO {
                         rs.getInt("user_id"),
                         rs.getString("username"),
                         rs.getString("password_hash"),
-                        null, null, null, null, null
+                        null, null, null, null,
+                        rs.getString("role")
                     );
                 }
             }
@@ -173,29 +175,24 @@ public class UserDAO {
     }
 
     public boolean updateRole(int userId, String role) throws SQLException, ClassNotFoundException {
-    	String checkSql = "SELECT role_name "
-    					+ "FROM grouprole "
-    					+ "WHERE role_name IN (?); ";
-    	
-    	String sql = "UPDATE user "
-				+ "SET role = ? "
-				+ "WHERE user_id = ? ";
+        // Global user roles are stored on the user record, not in grouprole.
+        // Keep this allow-list aligned with the options in AdminServlet.
+        if (role == null || !("admin".equals(role)
+                || "member".equals(role)
+                || "moderator".equals(role))) {
+            return false;
+        }
 
-	try(Connection con = DatabaseCon.getConnection();)
-    	{
-			PreparedStatement stmt = con.prepareStatement(checkSql);
-			stmt.setString(1, role);
-			ResultSet allowedSet = stmt.executeQuery();
-			
-			if(allowedSet.next()) {
-				stmt = con.prepareStatement(sql);
-				stmt.setInt(2, userId);
-	    		stmt.setString(1,role);
-	    		stmt.executeUpdate();
-	    		return true;
-			}
-			return false;
-		}
+        String sql = "UPDATE user "
+                   + "SET role = ? "
+                   + "WHERE user_id = ? ";
+
+        try (Connection con = DatabaseCon.getConnection();
+             PreparedStatement stmt = con.prepareStatement(sql)) {
+            stmt.setString(1, role);
+            stmt.setInt(2, userId);
+            return stmt.executeUpdate() == 1;
+        }
     }
     
     
@@ -204,6 +201,7 @@ public class UserDAO {
     	String announcementSql = "DELETE FROM announcement "
     						   + "WHERE author_id = ?;";
     	
+
     	String befriendsSql = "DELETE FROM befriends "
     						+ "WHERE user_Id = ? OR friend_id = ?;";
   
@@ -215,6 +213,9 @@ public class UserDAO {
     	
     	String groupSql = "DELETE FROM mediagroup "
     					+ "WHERE owner_id = ?;";
+    	
+    	String groupRoleSql = "DELETE FROM grouprole "
+    						+ "WHERE group_id = ?";
     	
     	String messageSql = "DELETE FROM message "
     					  + "WHERE author_id = ?; ";
@@ -281,6 +282,7 @@ public class UserDAO {
 			 	// Also deletes threads, announcements, and messages from the now deleted groups.
 	    		try(PreparedStatement stmt = con.prepareStatement(groupsOwnedSql);
 	    			PreparedStatement threadsOwnedStmt = con.prepareStatement(threadsOwnedSql);
+	    			PreparedStatement groupRolesStmt = con.prepareStatement(groupRoleSql);
 	    		 	PreparedStatement innerMessageStmt = con.prepareStatement(messageCollateral);
 	    		 	PreparedStatement innerThreadStmt = con.prepareStatement(discussionThreadCollateral);
 	    		 	PreparedStatement groupMembershipStmt = con.prepareStatement(groupCollateral);
@@ -296,9 +298,13 @@ public class UserDAO {
 					 	while(ownedGroups.next()){
 					 		
 					 		threadsOwnedStmt.setInt(1, ownedGroups.getInt("group_id"));
+					 		groupRolesStmt.setInt(1, ownedGroups.getInt("group_id"));
+					 		
+					 		// deleting group roles
+					 		groupRolesStmt.executeUpdate();
 					 		
 					 		try(ResultSet associatedThreads = threadsOwnedStmt.executeQuery();){
-						 		
+						 	//delete threads and messages of said threads
 						 		while(associatedThreads.next()) {
 						 			innerMessageStmt.setInt(1, associatedThreads.getInt(1));
 						 			innerThreadStmt.setInt(1, associatedThreads.getInt(1));

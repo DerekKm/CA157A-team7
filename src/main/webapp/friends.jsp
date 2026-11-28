@@ -38,7 +38,9 @@
                 return "That request or friendship is no longer "
                      + "available.";
             case "invalid":
-                return "That user id is not valid.";
+                return "Enter a valid username or user reference.";
+            case "notfound":
+                return "No account was found with that username.";
             default:
                 return "";
         }
@@ -142,8 +144,7 @@
 
                 <% if (currentUserId != null) { %>
                     <p class="sp-friend-meta">
-                        You are signed in as User #<%= currentUserId %>.
-                        Use a user id below to send a request.
+                        You are signed in. Search for another user by username below.
                     </p>
                 <% } %>
 
@@ -162,15 +163,16 @@
                       action="<%= ctx %>/sendFriendRequest"
                       method="post">
 
-                    <label for="friendId">
-                        User ID
+                    <label for="friendUsername">
+                        Username
                     </label>
 
-                    <input id="friendId"
-                           type="number"
-                           name="friendId"
-                           min="1"
-                           max="2147483647"
+                    <input id="friendUsername"
+                           type="text"
+                           name="friendUsername"
+                           maxlength="45"
+                           autocomplete="off"
+                           placeholder="Enter an exact username"
                            required>
 
                     <button class="sp-btn"
@@ -206,7 +208,8 @@
                                 <div class="sp-friend-info">
 
                                     <span class="sp-friend-name">
-                                        User #<%= requesterId %>
+                                        <%= escapeHtml(r.getUsername() == null
+                                            ? "Unknown user" : r.getUsername()) %>
                                     </span>
 
                                     <span class="sp-friend-meta">
@@ -284,7 +287,8 @@
                                 <div class="sp-friend-info">
 
                                     <span class="sp-friend-name">
-                                        User #<%= friendId %>
+                                        <%= escapeHtml(f.getUsername() == null
+                                            ? "Unknown user" : f.getUsername()) %>
                                     </span>
 
                                     <span class="sp-friend-meta">
