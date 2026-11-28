@@ -68,7 +68,6 @@
                 <% } else { %>
 
                     <a class="sp-login-link" href="<%= ctx %>/login">Log In</a>
-                    <a class="sp-login-link" href="<%= ctx %>/register">Register</a>
 
                     <a class="sp-btn sp-btn-small"
                        href="<%= ctx %>/login">
