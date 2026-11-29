@@ -657,6 +657,11 @@
                                         <p class="gm-meta">
                                             Genre: <%= escapeHtml(media.getGenre()) %>
                                         </p>
+                                        <p class="gm-meta">
+    <a href="<%= ctx %>/discussions?groupId=<%= group.groupId() %>&mediaId=<%= media.getMediaId() %>">
+        Open Discussions
+    </a>
+</p>
 			                        </div>
 			
 			                        <!-- ADD MEDIA -->
