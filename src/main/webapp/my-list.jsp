@@ -395,6 +395,6 @@
             <span>© 2026 SamePage · CS157A Team 7</span>
         </div>
     </footer>
-
+    <script src="<%= ctx %>/js/scroll-restore.js"></script>
 </body>
 </html>

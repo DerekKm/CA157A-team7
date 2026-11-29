@@ -344,6 +344,7 @@
         </div>
 
     </footer>
+    <script src="<%= ctx %>/js/scroll-restore.js"></script>
 
 </body>
 </html>
