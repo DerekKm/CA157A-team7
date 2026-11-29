@@ -53,7 +53,7 @@ public class TracksDAO {
 
 
         	Connection con = DatabaseCon.getConnection();
-            String sql = "SELECT t.*, m.media_id, m.media_type, m.title" 
+            String sql = "SELECT t.*, m.media_id, m.media_type, m.title, m.cover_image_url" 
             		  + " FROM Tracks t JOIN Media m ON t.media_id = m.media_id"
             		  + " WHERE owner_id = ?";
             PreparedStatement stmt = con.prepareStatement(sql);
@@ -67,6 +67,7 @@ public class TracksDAO {
 
                 track.setMediaId(rs.getInt("media_id"));
                 track.setTitle(rs.getString("title"));
+                track.setCoverImageUrl(rs.getString("cover_image_url"));
                 track.setMediaType(rs.getString("media_type"));
                 track.setStatus(rs.getString("status"));
                 track.setCurrentSeason(rs.getInt("current_season"));

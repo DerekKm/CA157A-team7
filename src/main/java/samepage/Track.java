@@ -4,6 +4,7 @@ public class Track {
 
     private int mediaId;
     private int ownerId;
+    private String coverImageUrl;
 
     private String title;
     private String mediaType;
@@ -34,4 +35,8 @@ public class Track {
     
     public int getCurrentUnit() {return currentUnit;}
     public void setCurrentUnit(int inputUnit) {currentUnit = inputUnit;}
+    
+    public String getCoverImageUrl() {return coverImageUrl;}
+
+    public void setCoverImageUrl(String value) {coverImageUrl = value;}
 }

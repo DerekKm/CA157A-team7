@@ -54,6 +54,8 @@
     <!-- Reuse the homepage CSS -->
     <link rel="stylesheet"
           href="<%= ctx %>/css/styles.css">
+    <link rel="stylesheet"
+      href="<%= ctx %>/css/media-covers.css">
 
     <!-- Catalog-specific styling -->
     <style>
@@ -488,7 +490,13 @@
             <% if (request.getAttribute("searchError") != null) { %>
                 <div class="sp-alert" role="alert"><%= escapeHtml(request.getAttribute("searchError")) %></div>
             <% } %>
-
+            
+            <p class="sp-cover-credits">
+			    <a href="<%= ctx %>/cover-credits.html">
+			        Artwork sources and credits
+			    </a>
+			</p>
+			
             <h2 class="catalog-results-heading">
                 <%= (searchText != null && !searchText.isBlank())
                     || (selectedCreator != null && !selectedCreator.isBlank())
@@ -510,6 +518,25 @@
                 %>
 
                     <article class="media-card">
+                    
+                    	<%
+						    String cover = media.getCoverImageUrl();
+						
+						    if (cover == null ||
+						        !cover.matches("/covers/[a-zA-Z0-9._-]+\\.(jpg|jpeg|png|webp|svg)")) {
+						
+						        cover = "/covers/placeholder.svg";
+						    }
+						%>
+						
+						<img class="sp-media-cover"
+						     src="<%= ctx %><%= escapeHtml(cover) %>"
+						     alt="Cover for <%= escapeHtml(media.getTitle()) %>"
+						     loading="lazy"
+						     width="200"
+						     height="300"
+						     data-fallback="<%= ctx %>/covers/placeholder.svg"
+						     onerror="this.onerror=null;this.src=this.dataset.fallback;">
 
                         <span class="media-type">
                             <%= escapeHtml(
