@@ -97,6 +97,27 @@ public class GroupDAO {
     // Other members need a role with can_add_media = 1.
     public boolean canEditGroupMedia(int userId, int groupId)
             throws SQLException, ClassNotFoundException {
+        return hasGroupPermission(userId, groupId, "can_add_media");
+    }
+
+    public boolean canCreateThreads(int userId, int groupId)
+            throws SQLException, ClassNotFoundException {
+        return hasGroupPermission(userId, groupId, "can_create_threads");
+    }
+
+    public boolean canModerate(int userId, int groupId)
+            throws SQLException, ClassNotFoundException {
+        return hasGroupPermission(userId, groupId, "can_moderate");
+    }
+
+    public boolean canPostAnnouncements(int userId, int groupId)
+            throws SQLException, ClassNotFoundException {
+        return hasGroupPermission(userId, groupId, "can_post_announcements");
+    }
+
+    private boolean hasGroupPermission(
+            int userId, int groupId, String permission)
+            throws SQLException, ClassNotFoundException {
 
         String ownerSql = """
             SELECT owner_id
@@ -105,7 +126,7 @@ public class GroupDAO {
             """;
 
         String roleSql = """
-            SELECT gr.can_add_media
+            SELECT gr.can_add_media, gr.can_create_threads, gr.can_moderate, gr.can_manage_members, gr.can_post_announcements
             FROM groupmembership gm
             JOIN grouprole gr
               ON gm.group_id = gr.group_id
@@ -140,7 +161,7 @@ public class GroupDAO {
 
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
-                        if (rs.getBoolean("can_add_media")) {
+                        if (rs.getBoolean(permission)) {
                             return true;
                         }
                     }
@@ -425,6 +446,19 @@ public List<Media> getAvailableMedia(int groupId, String search)
                     ps.setInt(8, 0);
 
                     ps.executeUpdate();
+                    
+                    // Moderator role.
+                    ps.setInt(1, 3);
+                    ps.setInt(2, groupId);
+                    ps.setString(3, "Moderator");
+
+                    ps.setInt(4, 1);
+                    ps.setInt(5, 1);
+                    ps.setInt(6, 1);
+                    ps.setInt(7, 0);
+                    ps.setInt(8, 1);
+
+                    ps.executeUpdate();
                 }
 
                 // Register the creator as an owner member.
@@ -575,9 +609,10 @@ public List<Media> getAvailableMedia(int groupId, String search)
     
  // Information about a member of a group.
     public record GroupMember(
-        int userId,
-        String username,
-        boolean owner
+    	int userId,
+    	String username,
+    	boolean owner,
+    	String roleName
     ) {}
 
     // Check whether a user owns a group.
@@ -608,21 +643,22 @@ public List<Media> getAvailableMedia(int groupId, String search)
             throws SQLException, ClassNotFoundException {
 
         String sql = """
-            SELECT u.user_id, u.username,
-                   u.user_id = g.owner_id AS is_owner
+            SELECT u.user_id, u.username, g.owner_id, gr.role_name
             FROM `user` u
             JOIN mediagroup g ON g.group_id = ?
+            LEFT JOIN groupmembership gm
+              ON gm.group_id = g.group_id
+              AND gm.user_id = u.user_id
+            LEFT JOIN grouprole gr
+              ON gr.group_id = gm.group_id
+              AND gr.role_id = gm.role_id
             WHERE u.user_id = g.owner_id
-               OR EXISTS (
-                   SELECT 1
-                   FROM groupmembership gm
-                   WHERE gm.group_id = g.group_id
-                     AND gm.user_id = u.user_id
-               )
-            ORDER BY is_owner DESC, u.username
+               OR gm.user_id IS NOT NULL
+            ORDER BY u.username, gm.role_id
             """;
 
-        List<GroupMember> members = new ArrayList<>();
+        java.util.Map<Integer, GroupMember> members =
+            new java.util.LinkedHashMap<>();
 
         try (Connection con = DatabaseCon.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
@@ -630,17 +666,46 @@ public List<Media> getAvailableMedia(int groupId, String search)
             ps.setInt(1, groupId);
 
             try (ResultSet rs = ps.executeQuery()) {
+
                 while (rs.next()) {
-                    members.add(new GroupMember(
-                        rs.getInt("user_id"),
-                        rs.getString("username"),
-                        rs.getBoolean("is_owner")
-                    ));
+
+                    int id = rs.getInt("user_id");
+
+                    boolean owner =
+                        id == rs.getInt("owner_id");
+
+                    String role = rs.getString("role_name");
+
+                    if (owner) {
+                        role = "Owner";
+                    } else if (role == null) {
+                        role = "Member";
+                    }
+
+                    if (!members.containsKey(id)
+                            || "Moderator".equals(role)) {
+
+                        members.put(id, new GroupMember(
+                            id,
+                            rs.getString("username"),
+                            owner,
+                            role
+                        ));
+                    }
                 }
             }
         }
 
-        return members;
+        List<GroupMember> result =
+            new ArrayList<>(members.values());
+
+        result.sort(
+            java.util.Comparator
+                .comparing(GroupMember::owner)
+                .reversed()
+        );
+
+        return result;
     }
 
     // Add another user to a group using their username.
@@ -888,4 +953,348 @@ public List<Media> getAvailableMedia(int groupId, String search)
 
     	    return results;
     	}
+    	
+    	public record MemberProgress(
+    		    int mediaId,
+    		    String username,
+    		    boolean tracking,
+    		    String status,
+    		    Integer season,
+    		    String unit
+    		) {}
+
+    		public List<MemberProgress> getGroupProgress(int groupId)
+    		        throws SQLException, ClassNotFoundException {
+
+    		    String sql = """
+    		        SELECT s.media_id, u.username,
+    		               t.owner_id AS tracking_owner_id,
+    		               t.status, t.current_season, t.current_unit
+    		        FROM shares s
+    		        JOIN mediagroup g ON s.group_id = g.group_id
+    		        JOIN `user` u ON (
+    		            u.user_id = g.owner_id
+    		            OR u.user_id IN (
+    		                SELECT gm.user_id
+    		                FROM groupmembership gm
+    		                WHERE gm.group_id = g.group_id
+    		            )
+    		        )
+    		        LEFT JOIN tracks t
+    		            ON t.media_id = s.media_id
+    		            AND t.owner_id = u.user_id
+    		        WHERE s.group_id = ?
+    		        ORDER BY s.media_id, u.username
+    		        """;
+
+    		    List<MemberProgress> results = new ArrayList<>();
+
+    		    try (Connection con = DatabaseCon.getConnection();
+    		         PreparedStatement ps = con.prepareStatement(sql)) {
+
+    		        ps.setInt(1, groupId);
+
+    		        try (ResultSet rs = ps.executeQuery()) {
+
+    		            while (rs.next()) {
+    		                results.add(new MemberProgress(
+    		                    rs.getInt("media_id"),
+    		                    rs.getString("username"),
+    		                    rs.getObject("tracking_owner_id") != null,
+    		                    rs.getString("status"),
+    		                    rs.getObject("current_season", Integer.class),
+    		                    rs.getString("current_unit")
+    		                ));
+    		            }
+    		        }
+    		    }
+
+    		    return results;
+    		}
+    		
+    		private int getOrCreateRole(
+    		        Connection con, int groupId, String roleName)
+    		        throws SQLException {
+
+    		    String findSql = """
+    		        SELECT role_id
+    		        FROM grouprole
+    		        WHERE group_id = ?
+    		          AND role_name = ?
+    		        ORDER BY role_id
+    		        """;
+
+    		    try (PreparedStatement ps =
+    		            con.prepareStatement(findSql)) {
+
+    		        ps.setInt(1, groupId);
+    		        ps.setString(2, roleName);
+
+    		        try (ResultSet rs = ps.executeQuery()) {
+
+    		            if (rs.next()) {
+    		                return rs.getInt("role_id");
+    		            }
+    		        }
+    		    }
+
+    		    // Create the role if it does not exist.
+    		    String insertSql = """
+    		        INSERT INTO grouprole
+    		            (group_id, role_name,
+    		             can_add_media, can_create_threads,
+    		             can_moderate, can_manage_members,
+    		             can_post_announcements)
+    		        VALUES (?, ?, ?, 1, ?, 0, ?)
+    		        """;
+
+    		    int moderator =
+    		        "Moderator".equals(roleName) ? 1 : 0;
+
+    		    try (PreparedStatement ps = con.prepareStatement(
+    		            insertSql,
+    		            java.sql.Statement.RETURN_GENERATED_KEYS)) {
+
+    		        ps.setInt(1, groupId);
+    		        ps.setString(2, roleName);
+    		        ps.setInt(3, moderator);
+    		        ps.setInt(4, moderator);
+    		        ps.setInt(5, moderator);
+
+    		        ps.executeUpdate();
+
+    		        try (ResultSet rs = ps.getGeneratedKeys()) {
+
+    		            if (rs.next()) {
+    		                return rs.getInt(1);
+    		            }
+
+    		            throw new SQLException("Could not create role.");
+    		        }
+    		    }
+    		}
+    		
+    		public boolean changeMemberRole(
+    		        int ownerId, int groupId,
+    		        int memberId, String roleName)
+    		        throws SQLException, ClassNotFoundException {
+
+    		    if (ownerId == memberId
+    		            || !isGroupOwner(ownerId, groupId)
+    		            || !("Member".equals(roleName)
+    		                || "Moderator".equals(roleName))) {
+
+    		        return false;
+    		    }
+
+    		    String findSql = """
+    		        SELECT joined_at
+    		        FROM groupmembership
+    		        WHERE group_id = ?
+    		          AND user_id = ?
+    		        ORDER BY joined_at
+    		        """;
+
+    		    String deleteSql = """
+    		        DELETE FROM groupmembership
+    		        WHERE group_id = ?
+    		          AND user_id = ?
+    		        """;
+
+    		    String insertSql = """
+    		        INSERT INTO groupmembership
+    		            (user_id, group_id, role_id, joined_at)
+    		        VALUES (?, ?, ?, ?)
+    		        """;
+
+    		    try (Connection con = DatabaseCon.getConnection()) {
+
+    		        con.setAutoCommit(false);
+
+    		        try {
+
+    		            Timestamp joinedAt;
+
+    		            // Verify that the target is an existing member.
+    		            try (PreparedStatement ps =
+    		                    con.prepareStatement(findSql)) {
+
+    		                ps.setInt(1, groupId);
+    		                ps.setInt(2, memberId);
+
+    		                try (ResultSet rs = ps.executeQuery()) {
+
+    		                    if (!rs.next()) {
+    		                        con.rollback();
+    		                        return false;
+    		                    }
+
+    		                    joinedAt = rs.getTimestamp("joined_at");
+    		                }
+    		            }
+
+    		            int roleId =
+    		                getOrCreateRole(con, groupId, roleName);
+
+    		            // Remove the previous role assignment.
+    		            try (PreparedStatement ps =
+    		                    con.prepareStatement(deleteSql)) {
+
+    		                ps.setInt(1, groupId);
+    		                ps.setInt(2, memberId);
+
+    		                ps.executeUpdate();
+    		            }
+
+    		            // Assign the new role.
+    		            try (PreparedStatement ps =
+    		                    con.prepareStatement(insertSql)) {
+
+    		                ps.setInt(1, memberId);
+    		                ps.setInt(2, groupId);
+    		                ps.setInt(3, roleId);
+    		                ps.setTimestamp(4, joinedAt);
+
+    		                ps.executeUpdate();
+    		            }
+
+    		            con.commit();
+    		            return true;
+
+    		        } catch (SQLException | RuntimeException ex) {
+
+    		            con.rollback();
+    		            throw ex;
+    		        }
+    		    }
+    		}
+    		
+    		public boolean removeGroupMember(
+    		        int ownerId, int groupId, int memberId)
+    		        throws SQLException, ClassNotFoundException {
+
+    		    if (ownerId == memberId
+    		            || !isGroupOwner(ownerId, groupId)) {
+
+    		        return false;
+    		    }
+
+    		    return leaveGroup(memberId, groupId);
+    		}
+    		
+    		public record Announcement(
+    			int announcementId,
+    			int authorId,
+    			String username,
+    			String title,
+    			String content,
+    			boolean pinned,
+    			Timestamp createdAt
+    		) {}
+    		
+    		public List<Announcement> getAnnouncements(int groupId)
+    		        throws SQLException, ClassNotFoundException {
+
+    		    String sql = """
+    		        SELECT a.announcement_id, a.author_id,
+    		               u.username, a.title, a.content,
+    		               a.is_pinned, a.created_at
+    		        FROM announcement a
+    		        JOIN `user` u ON a.author_id = u.user_id
+    		        WHERE a.group_id = ?
+    		        ORDER BY a.is_pinned DESC,
+    		                 a.created_at DESC,
+    		                 a.announcement_id DESC
+    		        """;
+
+    		    List<Announcement> announcements = new ArrayList<>();
+
+    		    try (Connection con = DatabaseCon.getConnection();
+    		         PreparedStatement ps = con.prepareStatement(sql)) {
+
+    		        ps.setInt(1, groupId);
+
+    		        try (ResultSet rs = ps.executeQuery()) {
+
+    		            while (rs.next()) {
+
+    		                announcements.add(new Announcement(
+    		                    rs.getInt("announcement_id"),
+    		                    rs.getInt("author_id"),
+    		                    rs.getString("username"),
+    		                    rs.getString("title"),
+    		                    rs.getString("content"),
+    		                    rs.getBoolean("is_pinned"),
+    		                    rs.getTimestamp("created_at")
+    		                ));
+    		            }
+    		        }
+    		    }
+
+    		    return announcements;
+    		}
+    		
+    		public boolean createAnnouncement(
+    		        int userId, int groupId,
+    		        String title, String content, boolean pinned)
+    		        throws SQLException, ClassNotFoundException {
+
+    		    if (!canPostAnnouncements(userId, groupId)) {
+    		        return false;
+    		    }
+
+    		    String sql = """
+    		        INSERT INTO announcement
+    		            (group_id, author_id, title,
+    		             content, is_pinned, created_at)
+    		        VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+    		        """;
+
+    		    try (Connection con = DatabaseCon.getConnection();
+    		         PreparedStatement ps = con.prepareStatement(sql)) {
+
+    		        ps.setInt(1, groupId);
+    		        ps.setInt(2, userId);
+    		        ps.setString(3, title);
+    		        ps.setString(4, content);
+    		        ps.setBoolean(5, pinned);
+
+    		        return ps.executeUpdate() == 1;
+    		    }
+    		}
+    		
+    		public boolean deleteAnnouncement(
+    		        int userId, int groupId, int announcementId)
+    		        throws SQLException, ClassNotFoundException {
+
+    		    if (!canPostAnnouncements(userId, groupId)) {
+    		        return false;
+    		    }
+
+    		    boolean owner = isGroupOwner(userId, groupId);
+
+    		    String sql = """
+    		        DELETE FROM announcement
+    		        WHERE announcement_id = ?
+    		          AND group_id = ?
+    		        """;
+
+    		    if (!owner) {
+    		        sql += " AND author_id = ?";
+    		    }
+
+    		    try (Connection con = DatabaseCon.getConnection();
+    		         PreparedStatement ps = con.prepareStatement(sql)) {
+
+    		        ps.setInt(1, announcementId);
+    		        ps.setInt(2, groupId);
+
+    		        if (!owner) {
+    		            ps.setInt(3, userId);
+    		        }
+
+    		        return ps.executeUpdate() == 1;
+    		    }
+    		}
+    
 }

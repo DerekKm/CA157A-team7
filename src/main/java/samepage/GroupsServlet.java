@@ -68,9 +68,9 @@ public class GroupsServlet extends HttpServlet {
                 dao.getGroupForUser(userId, groupId);
 
             if (group == null) {
-                response.sendError(
-                    HttpServletResponse.SC_NOT_FOUND,
-                    "Group not found or access denied."
+                response.sendRedirect(
+                    request.getContextPath() +
+                    "/groups?status=groupUnavailable"
                 );
                 return;
             }
@@ -116,6 +116,20 @@ public class GroupsServlet extends HttpServlet {
                 dao.getGroupMedia(groupId)
             );
             
+            request.setAttribute(
+                "groupProgress",
+            	 dao.getGroupProgress(groupId)
+            );
+            
+            request.setAttribute(
+                "announcements",
+            	dao.getAnnouncements(groupId)
+            );
+
+            request.setAttribute(
+            	"canPostAnnouncements",
+            	 dao.canPostAnnouncements(userId, groupId)
+            );
 
 			if (canEdit) {
 			
@@ -347,6 +361,171 @@ public class GroupsServlet extends HttpServlet {
                 );
                 return;
             }
+            
+            // Assign roles or remove group members.
+            if ("changeRole".equals(action)
+                    || "removeMember".equals(action)) {
+
+                int groupId = positiveId(
+                    request.getParameter("groupId")
+                );
+
+                int memberId = positiveId(
+                    request.getParameter("memberId")
+                );
+
+                // Only the group owner can manage roles.
+                if (!dao.isGroupOwner(userId, groupId)) {
+
+                    response.sendError(
+                        HttpServletResponse.SC_FORBIDDEN,
+                        "Only the owner can manage members."
+                    );
+                    return;
+                }
+
+                // Prevent the owner from modifying their own role.
+                if (userId == memberId) {
+
+                    response.sendError(
+                        HttpServletResponse.SC_BAD_REQUEST,
+                        "The owner's membership cannot be modified."
+                    );
+                    return;
+                }
+
+                boolean changed;
+                String status;
+
+                if ("changeRole".equals(action)) {
+
+                    String roleName =
+                        request.getParameter("roleName");
+
+                    if (!"Member".equals(roleName)
+                            && !"Moderator".equals(roleName)) {
+
+                        response.sendError(
+                            HttpServletResponse.SC_BAD_REQUEST,
+                            "Invalid role."
+                        );
+                        return;
+                    }
+
+                    changed = dao.changeMemberRole(
+                        userId, groupId, memberId, roleName
+                    );
+
+                    status = changed
+                        ? "roleChanged" : "roleNotChanged";
+
+                } else {
+
+                    changed = dao.removeGroupMember(
+                        userId, groupId, memberId
+                    );
+
+                    status = changed
+                        ? "memberRemoved" : "memberNotRemoved";
+                }
+
+                response.sendRedirect(
+                    request.getContextPath() +
+                    "/groups?groupId=" + groupId +
+                    "&status=" + status
+                );
+
+                return;
+            }
+            
+         // Create or delete announcements.
+            if ("createAnnouncement".equals(action)
+                    || "deleteAnnouncement".equals(action)) {
+
+                int groupId = positiveId(
+                    request.getParameter("groupId")
+                );
+
+                // Verify that the user still belongs to the group.
+                if (dao.getGroupForUser(userId, groupId) == null) {
+
+                    response.sendRedirect(
+                        request.getContextPath() +
+                        "/groups?status=groupUnavailable"
+                    );
+                    return;
+                }
+
+                // Check announcement permissions.
+                if (!dao.canPostAnnouncements(userId, groupId)) {
+
+                    response.sendRedirect(
+                        request.getContextPath() +
+                        "/groups?groupId=" + groupId +
+                        "&status=announcementPermissionDenied"
+                    );
+                    return;
+                }
+
+                boolean changed;
+                String status;
+
+                if ("createAnnouncement".equals(action)) {
+
+                    String title = request.getParameter("title");
+                    String content = request.getParameter("content");
+
+                    title = title == null ? "" : title.trim();
+                    content = content == null ? "" : content.trim();
+
+                    boolean pinned = "true".equals(
+                        request.getParameter("pinned")
+                    );
+
+                    if (title.isEmpty()
+                            || title.length() > 45
+                            || content.isEmpty()
+                            || content.length() > 200) {
+
+                        response.sendRedirect(
+                            request.getContextPath() +
+                            "/groups?groupId=" + groupId +
+                            "&status=invalidAnnouncement"
+                        );
+                        return;
+                    }
+
+                    changed = dao.createAnnouncement(
+                        userId, groupId, title, content, pinned
+                    );
+
+                    status = changed
+                        ? "announcementCreated"
+                        : "announcementFailed";
+
+                } else {
+
+                    int announcementId = positiveId(
+                        request.getParameter("announcementId")
+                    );
+
+                    changed = dao.deleteAnnouncement(
+                        userId, groupId, announcementId
+                    );
+
+                    status = changed
+                        ? "announcementDeleted"
+                        : "announcementFailed";
+                }
+
+                response.sendRedirect(
+                    request.getContextPath() +
+                    "/groups?groupId=" + groupId +
+                    "&status=" + status
+                );
+
+                return;
+            }
 
             // Only add and remove are valid here.
             if (!"add".equals(action) &&
@@ -370,9 +549,9 @@ public class GroupsServlet extends HttpServlet {
             // Verify that this group is visible to the user.
             if (dao.getGroupForUser(userId, groupId) == null) {
 
-                response.sendError(
-                    HttpServletResponse.SC_NOT_FOUND,
-                    "Group not found."
+                response.sendRedirect(
+                    request.getContextPath() +
+                    "/groups?status=groupUnavailable"
                 );
                 return;
             }
