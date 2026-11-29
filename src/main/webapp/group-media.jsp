@@ -1265,6 +1265,91 @@
 							
 							</details>
 
+                            <p class="gm-meta">
+                                <a href="<%= ctx %>/discussions?groupId=<%= group.groupId() %>&mediaId=<%= media.getMediaId() %>">
+                                    Open Discussions
+                                </a>
+                            </p>
+                            <!-- GROUP MEMBER PROGRESS -->
+							<details class="gm-progress">
+							
+							    <summary>
+							        View Member Progress
+							        (<%= groupMembers == null
+							            ? 0 : groupMembers.size() %>)
+							    </summary>
+							
+							    <% if (groupProgress != null) { %>
+							
+							        <% for (MemberProgress progress : groupProgress) { %>
+							
+							            <% if (progress.mediaId() != media.getMediaId()) {
+							                continue;
+							            } %>
+							
+							            <div class="gm-progress-row">
+							
+							                <div>
+							
+							                    <div class="gm-progress-name">
+							                        <%= escapeHtml(progress.username()) %>
+							                    </div>
+							
+							                    <% if (progress.tracking()) { %>
+							
+							                        <div class="gm-progress-detail">
+							
+							                            Season:
+							                            <%= progress.season() == null
+							                                ? "—" : progress.season() %>
+							
+							                            ·
+							
+							                            Episode / Chapter:
+							                            <%= progress.unit() == null
+							                                || progress.unit().isBlank()
+							                                ? "—"
+							                                : escapeHtml(progress.unit()) %>
+							
+							                        </div>
+							
+							                    <% } else { %>
+							
+							                        <div class="gm-progress-detail">
+							                            Not added to My List
+							                        </div>
+							
+							                    <% } %>
+							
+							                </div>
+							
+							                <span class="gm-progress-status">
+							
+							                    <% if (!progress.tracking()) { %>
+							
+							                        Not tracking
+							
+							                    <% } else if (progress.status() == null
+							                            || progress.status().isBlank()) { %>
+							
+							                        Status not set
+							
+							                    <% } else { %>
+							
+							                        <%= escapeHtml(progress.status()) %>
+							
+							                    <% } %>
+							
+							                </span>
+							
+							            </div>
+							
+							        <% } %>
+							
+							    <% } %>
+							
+							</details>
+
                             <% if (canEdit) { %>
 
                                 <form action="<%= ctx %>/groups"
