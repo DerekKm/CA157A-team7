@@ -51,9 +51,38 @@
         .discussion-message:last-child { border-bottom:0; }
         .discussion-actions { display:flex; gap:8px; margin-top:10px; }
         .discussion-actions form { margin:0; }
-        .discussion-danger { color:#ff8f9a; background:transparent; border:1px solid #9e4651; }
+        .discussion-danger {
+		    color: #ff8f9a;
+		    background: rgba(255, 100, 115, 0.08);
+		    border: none;
+		    border-radius: 8px;
+		    padding: 8px 14px;
+		    font-size: 13px;
+		    font-weight: 600;
+		    cursor: pointer;
+		    transition: 0.2s ease;
+		}
+		
+		.discussion-danger:hover {
+		    background: rgba(255, 100, 115, 0.18);
+		}
         .discussion-spoiler { color:#ffcf77; }
         @media(max-width:760px) { .discussion-layout { grid-template-columns:1fr; } }
+        .discussion-form .discussion-checkbox {
+		    display: flex;
+		    align-items: center;
+		    gap: 10px;
+		    margin: 8px 0 18px;
+		    cursor: pointer;
+		}
+		
+		.discussion-form .discussion-checkbox input {
+		    width: 17px;
+		    height: 17px;
+		    margin: 0;
+		    padding: 0;
+		    accent-color: var(--accent);
+		}
     </style>
 </head>
 <body class="sp-page">
@@ -85,14 +114,16 @@
                 boolean visible = visibleThreads != null && visibleThreads.contains(thread.getThreadId());
             %>
                 <a class="discussion-item <%= selected != null && selected.getThreadId() == thread.getThreadId() ? "active" : "" %>"
-                   href="<%= ctx %>/discussions?groupId=<%= groupId %>&threadId=<%= thread.getThreadId() %>">
-                    <h3><%= thread.isSpoiler() && !visible ? "Spoiler-protected discussion" : escapeHtml(thread.getTitle()) %></h3>
+                   href="<%= ctx %>/discussions?groupId=<%= groupId %>&mediaId=<%= thread.getMediaId() %>&threadId=<%= thread.getThreadId() %>">
+                    <h3><%= !visible ? "Spoiler-protected discussion" : escapeHtml(thread.getTitle()) %></h3>
                     <p class="discussion-muted">By <%= escapeHtml(thread.getCreatorUsername()) %></p>
-                    <% if (thread.isSpoiler() && !visible) { %>
-                        <p class="discussion-spoiler">Spoiler-protected discussion</p>
-                    <% } else { %>
-                        <p><%= escapeHtml(thread.getTopic()) %></p>
-                    <% } %>
+                    <% if (!visible) { %>
+					    <p class="discussion-spoiler">
+					        Spoiler-protected discussion
+					    </p>
+					<% } else { %>
+					    <p><%= escapeHtml(thread.getTopic()) %></p>
+					<% } %>
                 </a>
             <% }} %>
 
@@ -107,7 +138,10 @@
                     <input name="title" maxlength="45" required>
                     <label>Topic</label>
                     <input name="topic" maxlength="45">
-                    <label><input type="checkbox" name="isSpoiler" value="true"> Contains spoilers</label>
+                    <label class="discussion-checkbox">
+					    <input type="checkbox" name="isSpoiler" value="true">
+					    Contains spoilers
+					</label>
                     <label>Spoiler season</label>
                     <input type="number" name="spoilerSeason" min="0">
                     <label>Episode/chapter</label>
@@ -139,7 +173,8 @@
                         <button class="discussion-danger" type="submit">Delete discussion</button>
                     </form>
                 <% } %>
-
+                
+                <% if (selectedVisible) { %>
                 <% if (messages != null) { for (DiscussionMessage message : messages) {
                     boolean visible = visibleMessages != null && visibleMessages.contains(message.getMessageId());
                 %>
@@ -185,6 +220,7 @@
                     <input name="spoilerUnit" maxlength="45">
                     <button class="sp-btn" type="submit">Post message</button>
                 </form>
+            <% } %>
             <% } %>
         </section>
     </div>

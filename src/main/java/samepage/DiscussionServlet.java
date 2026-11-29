@@ -48,36 +48,79 @@ public class DiscussionServlet extends HttpServlet {
                 return;
             }
 
-            List<DiscussionThread> threads = selectedMediaId == null
-                    ? discussionDAO.getThreadsForGroup(groupId)
-                    : discussionDAO.getThreadsForGroup(groupId, selectedMediaId);
             DiscussionThread selectedThread = null;
             List<DiscussionMessage> messages = null;
+
             String threadText = request.getParameter("threadId");
+
             if (threadText != null && !threadText.isBlank()) {
+
                 selectedThread = discussionDAO.getThread(
-                        positiveId(threadText), groupId);
+                    positiveId(threadText), groupId
+                );
+
                 if (selectedThread == null) {
-                    response.sendError(HttpServletResponse.SC_NOT_FOUND,
-                            "Discussion not found.");
+                    response.sendError(
+                        HttpServletResponse.SC_NOT_FOUND,
+                        "Discussion not found."
+                    );
                     return;
                 }
-                messages = discussionDAO.getMessages(selectedThread.getThreadId());
+
+                if (selectedMediaId != null
+                        && selectedMediaId != selectedThread.getMediaId()) {
+
+                    response.sendError(
+                        HttpServletResponse.SC_NOT_FOUND,
+                        "Discussion does not belong to this media."
+                    );
+                    return;
+                }
+
                 selectedMediaId = selectedThread.getMediaId();
+
+                if (!discussionDAO.mediaBelongsToGroup(
+                        groupId, selectedMediaId)) {
+
+                    response.sendError(
+                        HttpServletResponse.SC_NOT_FOUND,
+                        "Media is not shared with this group."
+                    );
+                    return;
+                }
             }
 
+            List<DiscussionThread> threads = selectedMediaId == null
+                ? discussionDAO.getThreadsForGroup(groupId)
+                : discussionDAO.getThreadsForGroup(groupId, selectedMediaId);
+
             Set<Integer> visibleThreads = new HashSet<>();
+
             for (DiscussionThread thread : threads) {
-                if (canReveal(userId, thread.getMediaId(),
-                        thread.getSpoilerSeason(), thread.getSpoilerUnit())) {
+
+                if (canRevealThread(userId, thread)) {
                     visibleThreads.add(thread.getThreadId());
                 }
             }
+
             Set<Integer> visibleMessages = new HashSet<>();
-            if (selectedThread != null && messages != null) {
+
+            // Only load messages when the entire thread is safe.
+            if (selectedThread != null
+                    && visibleThreads.contains(selectedThread.getThreadId())) {
+
+                messages = discussionDAO.getMessages(
+                    selectedThread.getThreadId()
+                );
+
                 for (DiscussionMessage message : messages) {
-                    if (canReveal(userId, selectedThread.getMediaId(),
-                            message.getSpoilerSeason(), message.getSpoilerUnit())) {
+
+                    if (canReveal(
+                            userId,
+                            selectedThread.getMediaId(),
+                            message.getSpoilerSeason(),
+                            message.getSpoilerUnit())) {
+
                         visibleMessages.add(message.getMessageId());
                     }
                 }
@@ -157,6 +200,10 @@ public class DiscussionServlet extends HttpServlet {
             if ("createMessage".equals(action)) {
                 int threadId = positiveId(request.getParameter("threadId"));
                 DiscussionThread thread = requireThread(threadId, userId);
+                if (!canRevealThread(userId, thread)) {
+                    redirectThread(request, response, thread);
+                    return;
+                }
                 String content = required(request.getParameter("content"), 200);
                 Integer season = optionalSeason(request.getParameter("spoilerSeason"));
                 String unit = optionalUnit(request.getParameter("spoilerUnit"));
@@ -231,15 +278,68 @@ public class DiscussionServlet extends HttpServlet {
         }
     }
 
-    private boolean canReveal(int userId, int mediaId, Integer season, String unit)
+    private boolean canReveal(
+            int userId, int mediaId,
+            Integer season, String unit)
             throws Exception {
-        if (season == null && (unit == null || unit.isBlank())) return true;
-        DiscussionDAO.Progress progress = discussionDAO.getProgress(userId, mediaId);
-        if ("completed".equalsIgnoreCase(progress.status())) return true;
-        int requiredSeason = season == null ? 0 : season;
+
+        boolean hasUnit = unit != null && !unit.isBlank();
+
+        // No spoiler threshold.
+        if (season == null && !hasUnit) {
+            return true;
+        }
+
+        DiscussionDAO.Progress progress =
+            discussionDAO.getProgress(userId, mediaId);
+
+        // Completed media can be revealed.
+        if ("completed".equalsIgnoreCase(progress.status())) {
+            return true;
+        }
+
         int requiredUnit = numericUnit(unit);
-        return progress.season() > requiredSeason ||
-                (progress.season() == requiredSeason && progress.unit() >= requiredUnit);
+
+        // Episode or chapter only.
+        if (season == null) {
+            return progress.unit() >= requiredUnit;
+        }
+
+        // Season only.
+        if (!hasUnit) {
+            return progress.season() >= season;
+        }
+
+        // A later season has passed the spoiler threshold.
+        if (progress.season() > season) {
+            return true;
+        }
+
+        // Otherwise, compare episodes within the same season.
+        return progress.season() == season
+            && progress.unit() >= requiredUnit;
+    }
+    
+    private boolean canRevealThread(
+            int userId, DiscussionThread thread)
+            throws Exception {
+
+        // Protect older spoiler-marked threads
+        // that have no defined threshold.
+        if (thread.isSpoiler()
+                && thread.getSpoilerSeason() == null
+                && (thread.getSpoilerUnit() == null
+                    || thread.getSpoilerUnit().isBlank())) {
+
+            return false;
+        }
+
+        return canReveal(
+            userId,
+            thread.getMediaId(),
+            thread.getSpoilerSeason(),
+            thread.getSpoilerUnit()
+        );
     }
 
     private static int numericUnit(String unit) {
@@ -320,11 +420,17 @@ public class DiscussionServlet extends HttpServlet {
                 "/discussions?groupId=" + groupId + "&mediaId=" + mediaId);
     }
 
-    private void redirectThread(HttpServletRequest request,
-                                HttpServletResponse response,
-                                DiscussionThread thread) throws IOException {
-        response.sendRedirect(request.getContextPath() +
-                "/discussions?groupId=" + thread.getGroupId() +
-                "&threadId=" + thread.getThreadId());
+    private void redirectThread(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            DiscussionThread thread)
+            throws IOException {
+
+        response.sendRedirect(
+            request.getContextPath() +
+            "/discussions?groupId=" + thread.getGroupId() +
+            "&mediaId=" + thread.getMediaId() +
+            "&threadId=" + thread.getThreadId()
+        );
     }
 }

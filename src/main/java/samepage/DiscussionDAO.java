@@ -216,14 +216,34 @@ public class DiscussionDAO {
             ps.setInt(1, userId);
             ps.setInt(2, mediaId);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return new Progress(rs.getInt("current_season"),
-                                        rs.getInt("current_unit"),
-                                        rs.getString("status"));
-                }
+            	if (rs.next()) {
+
+            	    int season = rs.getInt("current_season");
+
+            	    if (rs.wasNull()) {
+            	        season = -1;
+            	    }
+
+            	    int unit = -1;
+            	    String currentUnit = rs.getString("current_unit");
+
+            	    if (currentUnit != null) {
+            	        try {
+            	            unit = Integer.parseInt(currentUnit.trim());
+            	        } catch (NumberFormatException ignored) {
+            	            unit = -1;
+            	        }
+            	    }
+
+            	    return new Progress(
+            	        season,
+            	        unit,
+            	        rs.getString("status")
+            	    );
+            	}
             }
         }
-        return new Progress(0, 0, null);
+        return new Progress(-1, -1, null);
     }
 
     public boolean createThread(

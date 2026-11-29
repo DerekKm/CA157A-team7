@@ -521,6 +521,27 @@
 		.gm-announcement-form button {
 		    align-self: flex-start;
 		}
+		
+		.gm-discussion-btn {
+		    display: flex;
+		    justify-content: center;
+		    align-items: center;
+		    padding: 11px 16px;
+		    margin-top: 14px;
+		    background: rgba(130, 160, 255, 0.1);
+		    color: var(--accent);
+		    border: 1px solid var(--accent);
+		    border-radius: 9px;
+		    font-size: 14px;
+		    font-weight: 600;
+		    text-decoration: none;
+		    transition: 0.2s ease;
+		}
+		
+		.gm-discussion-btn:hover {
+		    background: var(--accent);
+		    color: #091120;
+		}
 		        
     </style>
 </head>
@@ -1265,90 +1286,10 @@
 							
 							</details>
 
-                            <p class="gm-meta">
-                                <a href="<%= ctx %>/discussions?groupId=<%= group.groupId() %>&mediaId=<%= media.getMediaId() %>">
-                                    Open Discussions
-                                </a>
-                            </p>
-                            <!-- GROUP MEMBER PROGRESS -->
-							<details class="gm-progress">
-							
-							    <summary>
-							        View Member Progress
-							        (<%= groupMembers == null
-							            ? 0 : groupMembers.size() %>)
-							    </summary>
-							
-							    <% if (groupProgress != null) { %>
-							
-							        <% for (MemberProgress progress : groupProgress) { %>
-							
-							            <% if (progress.mediaId() != media.getMediaId()) {
-							                continue;
-							            } %>
-							
-							            <div class="gm-progress-row">
-							
-							                <div>
-							
-							                    <div class="gm-progress-name">
-							                        <%= escapeHtml(progress.username()) %>
-							                    </div>
-							
-							                    <% if (progress.tracking()) { %>
-							
-							                        <div class="gm-progress-detail">
-							
-							                            Season:
-							                            <%= progress.season() == null
-							                                ? "—" : progress.season() %>
-							
-							                            ·
-							
-							                            Episode / Chapter:
-							                            <%= progress.unit() == null
-							                                || progress.unit().isBlank()
-							                                ? "—"
-							                                : escapeHtml(progress.unit()) %>
-							
-							                        </div>
-							
-							                    <% } else { %>
-							
-							                        <div class="gm-progress-detail">
-							                            Not added to My List
-							                        </div>
-							
-							                    <% } %>
-							
-							                </div>
-							
-							                <span class="gm-progress-status">
-							
-							                    <% if (!progress.tracking()) { %>
-							
-							                        Not tracking
-							
-							                    <% } else if (progress.status() == null
-							                            || progress.status().isBlank()) { %>
-							
-							                        Status not set
-							
-							                    <% } else { %>
-							
-							                        <%= escapeHtml(progress.status()) %>
-							
-							                    <% } %>
-							
-							                </span>
-							
-							            </div>
-							
-							        <% } %>
-							
-							    <% } %>
-							
-							</details>
+                            <a class="gm-discussion-btn"
+							   href="<%= ctx %>/discussions?groupId=<%= group.groupId() %>&mediaId=<%= media.getMediaId() %>">
+							    Open Discussions →
+							</a>
 
                             <% if (canEdit) { %>
 
