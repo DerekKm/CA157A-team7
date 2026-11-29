@@ -1,349 +1,186 @@
-<%@ page import="java.util.List" %>
-<%@ page import="samepage.DiscussionThread" %>
-<%@ page import="samepage.DiscussionMessage" %>
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" session="false" %>
+<%@ page import="java.util.List,java.util.Set" %>
+<%@ page import="samepage.DiscussionThread,samepage.DiscussionMessage,samepage.GroupDAO.GroupInfo" %>
+<%@ page import="jakarta.servlet.http.HttpSession" %>
 
+<%!
+    private String escapeHtml(String value) {
+        if (value == null) return "";
+        return value.replace("&", "&amp;").replace("<", "&lt;")
+            .replace(">", "&gt;").replace("\"", "&quot;")
+            .replace("'", "&#39;");
+    }
+%>
 <%
     String ctx = request.getContextPath();
-
-    Integer groupId =
-        (Integer) request.getAttribute("groupId");
-
-    List<DiscussionThread> threads =
-        (List<DiscussionThread>)
-        request.getAttribute("threads");
-
-    DiscussionThread selectedThread =
-        (DiscussionThread)
-        request.getAttribute("selectedThread");
-
-    List<DiscussionMessage> messages =
-        (List<DiscussionMessage>)
-        request.getAttribute("messages");
+    GroupInfo group = (GroupInfo) request.getAttribute("group");
+    int groupId = (Integer) request.getAttribute("groupId");
+    Integer selectedMediaId = (Integer) request.getAttribute("selectedMediaId");
+    String csrf = (String) request.getAttribute("csrf");
+    int currentUserId = (Integer) request.getAttribute("currentUserId");
+    boolean canCreate = Boolean.TRUE.equals(request.getAttribute("canCreateThreads"));
+    boolean canModerate = Boolean.TRUE.equals(request.getAttribute("canModerate"));
+    List<DiscussionThread> threads = (List<DiscussionThread>) request.getAttribute("threads");
+    DiscussionThread selected = (DiscussionThread) request.getAttribute("selectedThread");
+    List<DiscussionMessage> messages = (List<DiscussionMessage>) request.getAttribute("messages");
+    Set<Integer> visibleThreads = (Set<Integer>) request.getAttribute("visibleThreadIds");
+    Set<Integer> visibleMessages = (Set<Integer>) request.getAttribute("visibleMessageIds");
 %>
-
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Discussions - SamePage</title>
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Discussions — SamePage</title>
+    <link rel="stylesheet" href="<%= ctx %>/css/styles.css">
     <style>
-        body {
-            font-family: Arial, sans-serif;
-            max-width: 1000px;
-            margin: 40px auto;
-            padding: 20px;
-            background-color: #f7f7f7;
-        }
-
-        h1, h2, h3 {
-            color: #222;
-        }
-
-        .thread,
-        .message,
-        form {
-            background-color: white;
-            border: 1px solid #dddddd;
-            padding: 15px;
-            margin: 15px 0;
-            border-radius: 8px;
-        }
-
-        .thread:hover {
-            background-color: #f0f0f0;
-        }
-
-        input,
-        textarea {
-            display: block;
-            width: 100%;
-            box-sizing: border-box;
-            margin: 8px 0;
-            padding: 10px;
-        }
-
-        textarea {
-            min-height: 100px;
-        }
-
-        button {
-            padding: 9px 15px;
-            cursor: pointer;
-            border: none;
-            border-radius: 5px;
-            background-color: #222;
-            color: white;
-        }
-
-        button:hover {
-            background-color: #555;
-        }
-
-        a {
-            color: #1558b0;
-        }
-
-        .spoiler {
-            color: #a33;
-        }
-
-        .message-actions {
-            display: flex;
-            gap: 10px;
-        }
-
-        .message-actions form {
-            padding: 0;
-            margin: 0;
-            border: none;
-        }
+        .discussion-main { padding: 55px 0 100px; }
+        .discussion-layout { display:grid; grid-template-columns: minmax(230px, .8fr) minmax(0, 1.5fr); gap:22px; }
+        .discussion-panel { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:24px; }
+        .discussion-panel h1,.discussion-panel h2 { margin-bottom:12px; }
+        .discussion-muted { color:var(--muted); }
+        .discussion-item { display:block; padding:15px; margin:12px 0; border:1px solid var(--border); border-radius:11px; background:var(--surface-2); }
+        .discussion-item:hover,.discussion-item.active { border-color:var(--accent); }
+        .discussion-item h3 { margin-bottom:5px; }
+        .discussion-form input,.discussion-form textarea { width:100%; padding:11px; margin:7px 0 13px; color:var(--text); background:var(--bg); border:1px solid var(--border); border-radius:8px; }
+        .discussion-form textarea { min-height:110px; resize:vertical; }
+        .discussion-form label { color:var(--muted); font-size:14px; }
+        .discussion-message { padding:16px 0; border-bottom:1px solid var(--border); }
+        .discussion-message:last-child { border-bottom:0; }
+        .discussion-actions { display:flex; gap:8px; margin-top:10px; }
+        .discussion-actions form { margin:0; }
+        .discussion-danger { color:#ff8f9a; background:transparent; border:1px solid #9e4651; }
+        .discussion-spoiler { color:#ffcf77; }
+        @media(max-width:760px) { .discussion-layout { grid-template-columns:1fr; } }
     </style>
 </head>
+<body class="sp-page">
+<header class="sp-header">
+    <div class="sp-shell sp-nav">
+        <a class="sp-brand" href="<%= ctx %>/index.jsp">SamePage.</a>
+        <nav class="sp-links">
+            <a href="<%= ctx %>/index.jsp">Home</a>
+            <a href="<%= ctx %>/media">Browse</a>
+            <a href="<%= ctx %>/groups">Groups</a>
+            <a href="<%= ctx %>/friends">Friends</a>
+            <a href="<%= ctx %>/profile">Profile</a>
+        </nav>
+    </div>
+</header>
 
-<body>
+<main class="sp-shell discussion-main">
+    <p class="discussion-muted">GROUP DISCUSSIONS</p>
+    <h1><%= escapeHtml(group.name()) %></h1>
+    <p class="discussion-muted"><%= escapeHtml(group.description()) %></p>
+    <p><a href="<%= ctx %>/groups?groupId=<%= groupId %>">← Back to group</a></p>
 
-    <h1>Group Discussions</h1>
+    <div class="discussion-layout">
+        <section class="discussion-panel">
+            <h2>Discussions</h2>
+            <% if (threads == null || threads.isEmpty()) { %>
+                <p class="discussion-muted">No discussions yet.</p>
+            <% } else { for (DiscussionThread thread : threads) {
+                boolean visible = visibleThreads != null && visibleThreads.contains(thread.getThreadId());
+            %>
+                <a class="discussion-item <%= selected != null && selected.getThreadId() == thread.getThreadId() ? "active" : "" %>"
+                   href="<%= ctx %>/discussions?groupId=<%= groupId %>&threadId=<%= thread.getThreadId() %>">
+                    <h3><%= escapeHtml(thread.getTitle()) %></h3>
+                    <p class="discussion-muted">By <%= escapeHtml(thread.getCreatorUsername()) %></p>
+                    <% if (thread.isSpoiler() && !visible) { %>
+                        <p class="discussion-spoiler">Spoiler-protected discussion</p>
+                    <% } else { %>
+                        <p><%= escapeHtml(thread.getTopic()) %></p>
+                    <% } %>
+                </a>
+            <% }} %>
 
-    <p>
-        <a href="<%= ctx %>/groups?groupId=<%= groupId %>">
-            Back to Group
-        </a>
-    </p>
+            <% if (canCreate && selectedMediaId != null) { %>
+                <h2 style="margin-top:28px">Start one</h2>
+                <form class="discussion-form" action="<%= ctx %>/discussions" method="post">
+                    <input type="hidden" name="csrfToken" value="<%= escapeHtml(csrf) %>">
+                    <input type="hidden" name="action" value="createThread">
+                    <input type="hidden" name="groupId" value="<%= groupId %>">
+                    <input type="hidden" name="mediaId" value="<%= selectedMediaId %>">
+                    <label>Title</label>
+                    <input name="title" maxlength="45" required>
+                    <label>Topic</label>
+                    <input name="topic" maxlength="45">
+                    <label><input type="checkbox" name="isSpoiler" value="true"> Contains spoilers</label>
+                    <label>Spoiler season</label>
+                    <input type="number" name="spoilerSeason" min="0">
+                    <label>Episode/chapter</label>
+                    <input name="spoilerUnit" maxlength="45">
+                    <button class="sp-btn" type="submit">Create discussion</button>
+                </form>
+            <% } else if (selectedMediaId == null) { %>
+                <p class="discussion-muted">Open discussions from a shared media card to start a thread.</p>
+            <% } %>
+        </section>
 
-    <h2>Create a Discussion</h2>
-
-    <form action="<%= ctx %>/discussions" method="post">
-
-        <input type="hidden"
-               name="action"
-               value="createThread">
-
-        <input type="hidden"
-               name="groupId"
-               value="<%= groupId %>">
-
-        <label>Media ID</label>
-        <input type="number"
-               name="mediaId"
-               placeholder="Enter the media ID"
-               required>
-
-        <label>Discussion title</label>
-        <input type="text"
-               name="title"
-               placeholder="Example: Season 1 theories"
-               required>
-
-        <label>Topic</label>
-        <input type="text"
-               name="topic"
-               placeholder="What is this discussion about?">
-
-        <label>
-            <input type="checkbox"
-                   name="isSpoiler"
-                   value="true">
-            This discussion contains spoilers
-        </label>
-
-        <label>Spoiler season</label>
-        <input type="number"
-               name="spoilerSeason"
-               placeholder="Optional">
-
-        <label>Spoiler episode or chapter</label>
-        <input type="text"
-               name="spoilerUnit"
-               placeholder="Optional">
-
-        <button type="submit">
-            Create Discussion
-        </button>
-    </form>
-
-    <h2>Existing Discussions</h2>
-
-    <% if (threads == null || threads.isEmpty()) { %>
-
-        <p>No discussions have been created yet.</p>
-
-    <% } else { %>
-
-        <% for (DiscussionThread thread : threads) { %>
-
-            <div class="thread">
-
-                <h3>
-                    <a href="<%= ctx %>/discussions?groupId=<%= groupId %>&threadId=<%= thread.getThreadId() %>">
-                        <%= thread.getTitle() %>
-                    </a>
-                </h3>
-
-                <p>
-                    Topic:
-                    <%= thread.getTopic() %>
-                </p>
-
-                <p>
-                    Created by:
-                    <%= thread.getCreatorUsername() %>
-                </p>
-
-                <% if (thread.isSpoiler()) { %>
-
-                    <p class="spoiler">
-                        This discussion contains spoilers.
-                        Season <%= thread.getSpoilerSeason() %>,
-                        <%= thread.getSpoilerUnit() %>
-                    </p>
-
+        <section class="discussion-panel">
+            <% if (selected == null) { %>
+                <h2>Select a discussion</h2>
+                <p class="discussion-muted">Choose a discussion from the left.</p>
+            <% } else { %>
+                <h2><%= escapeHtml(selected.getTitle()) %></h2>
+                <p class="discussion-muted"><%= escapeHtml(selected.getTopic()) %></p>
+                <% if (selected.getCreatorId() == currentUserId || canModerate) { %>
+                    <form action="<%= ctx %>/discussions" method="post" onsubmit="return confirm('Delete this discussion and its messages?');">
+                        <input type="hidden" name="csrfToken" value="<%= escapeHtml(csrf) %>">
+                        <input type="hidden" name="action" value="deleteThread">
+                        <input type="hidden" name="threadId" value="<%= selected.getThreadId() %>">
+                        <button class="discussion-danger" type="submit">Delete discussion</button>
+                    </form>
                 <% } %>
 
-            </div>
-
-        <% } %>
-
-    <% } %>
-
-    <% if (selectedThread != null) { %>
-
-        <hr>
-
-        <h2>
-            <%= selectedThread.getTitle() %>
-        </h2>
-
-        <p>
-            Topic:
-            <%= selectedThread.getTopic() %>
-        </p>
-
-        <h3>Messages</h3>
-
-        <% if (messages == null || messages.isEmpty()) { %>
-
-            <p>No messages yet.</p>
-
-        <% } else { %>
-
-            <% for (DiscussionMessage message : messages) { %>
-
-                <div class="message">
-
-                    <strong>
-                        <%= message.getAuthorUsername() %>
-                    </strong>
-
-                    <p>
+                <% if (messages != null) { for (DiscussionMessage message : messages) {
+                    boolean visible = visibleMessages != null && visibleMessages.contains(message.getMessageId());
+                %>
+                    <article class="discussion-message">
+                        <strong><%= escapeHtml(message.getAuthorUsername()) %></strong>
                         <% if (message.isHidden()) { %>
-
-                            This message was hidden by a moderator.
-
-                        <% } else if (
-                            message.getSpoilerSeason() != null ||
-                            message.getSpoilerUnit() != null) { %>
-
-                            <details>
-                                <summary>
-                                    Reveal spoiler
-                                </summary>
-
-                                <p>
-                                    <%= message.getContent() %>
-                                </p>
-                            </details>
-
+                            <p class="discussion-muted">This message was hidden by a moderator.</p>
+                        <% } else if (message.getSpoilerSeason() != null && !visible) { %>
+                            <details><summary class="discussion-spoiler">Reveal spoiler</summary><p><%= escapeHtml(message.getContent()) %></p></details>
                         <% } else { %>
-
-                            <%= message.getContent() %>
-
+                            <p><%= escapeHtml(message.getContent()) %></p>
                         <% } %>
-                    </p>
+                        <div class="discussion-actions">
+                            <% if (message.getAuthorId() == currentUserId || canModerate) { %>
+                                <form action="<%= ctx %>/discussions" method="post">
+                                    <input type="hidden" name="csrfToken" value="<%= escapeHtml(csrf) %>">
+                                    <input type="hidden" name="action" value="deleteMessage">
+                                    <input type="hidden" name="messageId" value="<%= message.getMessageId() %>">
+                                    <button class="discussion-danger" type="submit">Delete</button>
+                                </form>
+                            <% } %>
+                            <% if (canModerate && !message.isHidden()) { %>
+                                <form action="<%= ctx %>/discussions" method="post">
+                                    <input type="hidden" name="csrfToken" value="<%= escapeHtml(csrf) %>">
+                                    <input type="hidden" name="action" value="hideMessage">
+                                    <input type="hidden" name="messageId" value="<%= message.getMessageId() %>">
+                                    <button class="discussion-danger" type="submit">Hide</button>
+                                </form>
+                            <% } %>
+                        </div>
+                    </article>
+                <% }} %>
 
-                    <div class="message-actions">
-
-                        <form action="<%= ctx %>/discussions"
-                              method="post">
-
-                            <input type="hidden"
-                                   name="action"
-                                   value="deleteMessage">
-
-                            <input type="hidden"
-                                   name="messageId"
-                                   value="<%= message.getMessageId() %>">
-
-                            <input type="hidden"
-                                   name="threadId"
-                                   value="<%= selectedThread.getThreadId() %>">
-
-                            <button type="submit">
-                                Delete
-                            </button>
-                        </form>
-
-                        <form action="<%= ctx %>/discussions"
-                              method="post">
-
-                            <input type="hidden"
-                                   name="action"
-                                   value="hideMessage">
-
-                            <input type="hidden"
-                                   name="messageId"
-                                   value="<%= message.getMessageId() %>">
-
-                            <input type="hidden"
-                                   name="threadId"
-                                   value="<%= selectedThread.getThreadId() %>">
-
-                            <button type="submit">
-                                Hide
-                            </button>
-                        </form>
-
-                    </div>
-
-                </div>
-
+                <form class="discussion-form" action="<%= ctx %>/discussions" method="post">
+                    <input type="hidden" name="csrfToken" value="<%= escapeHtml(csrf) %>">
+                    <input type="hidden" name="action" value="createMessage">
+                    <input type="hidden" name="threadId" value="<%= selected.getThreadId() %>">
+                    <label>Message</label>
+                    <textarea name="content" maxlength="200" required></textarea>
+                    <label>Spoiler season</label>
+                    <input type="number" name="spoilerSeason" min="0">
+                    <label>Episode/chapter</label>
+                    <input name="spoilerUnit" maxlength="45">
+                    <button class="sp-btn" type="submit">Post message</button>
+                </form>
             <% } %>
-
-        <% } %>
-
-        <h3>Post a Message</h3>
-
-        <form action="<%= ctx %>/discussions"
-              method="post">
-
-            <input type="hidden"
-                   name="action"
-                   value="createMessage">
-
-            <input type="hidden"
-                   name="threadId"
-                   value="<%= selectedThread.getThreadId() %>">
-
-            <textarea name="content"
-                      placeholder="Write your message here"
-                      required></textarea>
-
-            <label>Spoiler season, if applicable</label>
-            <input type="number"
-                   name="spoilerSeason"
-                   placeholder="Optional">
-
-            <label>Spoiler episode or chapter, if applicable</label>
-            <input type="text"
-                   name="spoilerUnit"
-                   placeholder="Optional">
-
-            <button type="submit">
-                Post Message
-            </button>
-        </form>
-
-    <% } %>
-
+        </section>
+    </div>
+</main>
 </body>
 </html>

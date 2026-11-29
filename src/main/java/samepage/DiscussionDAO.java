@@ -9,6 +9,8 @@ import java.util.List;
 
 public class DiscussionDAO {
 
+    public record Progress(int season, int unit) {}
+
     public List<DiscussionThread> getThreadsForGroup(int groupId)
             throws SQLException, ClassNotFoundException {
 
@@ -82,6 +84,36 @@ public class DiscussionDAO {
         return null;
     }
 
+    public DiscussionThread getThread(int threadId, int groupId)
+            throws SQLException, ClassNotFoundException {
+        String sql =
+            "SELECT d.*, u.username FROM discussionthread d " +
+            "JOIN user u ON d.creator_id = u.user_id " +
+            "WHERE d.thread_id = ? AND d.group_id = ?";
+
+        try (Connection con = DatabaseCon.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, threadId);
+            ps.setInt(2, groupId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return threadFrom(rs);
+                }
+            }
+        }
+        return null;
+    }
+
+    private DiscussionThread threadFrom(ResultSet rs) throws SQLException {
+        return new DiscussionThread(
+            rs.getInt("thread_id"), rs.getInt("group_id"),
+            rs.getInt("media_id"), rs.getString("title"),
+            rs.getInt("creator_id"), rs.getString("username"),
+            rs.getString("topic"), rs.getBoolean("is_spoiler"),
+            (Integer) rs.getObject("spoiler_season"),
+            rs.getString("spoiler_unit"));
+    }
+
     public List<DiscussionMessage> getMessages(int threadId)
             throws SQLException, ClassNotFoundException {
 
@@ -117,6 +149,62 @@ public class DiscussionDAO {
         }
 
         return messages;
+    }
+
+    public DiscussionMessage getMessage(int messageId)
+            throws SQLException, ClassNotFoundException {
+        String sql =
+            "SELECT m.*, u.username FROM message m " +
+            "JOIN user u ON m.author_id = u.user_id " +
+            "WHERE m.message_id = ?";
+
+        try (Connection con = DatabaseCon.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, messageId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return new DiscussionMessage(
+                        rs.getInt("message_id"), rs.getInt("thread_id"),
+                        rs.getInt("author_id"), rs.getString("username"),
+                        rs.getString("content"), rs.getTimestamp("created_at"),
+                        rs.getBoolean("is_hidden"),
+                        (Integer) rs.getObject("spoiler_season"),
+                        rs.getString("spoiler_unit"));
+                }
+            }
+        }
+        return null;
+    }
+
+    public boolean mediaBelongsToGroup(int groupId, int mediaId)
+            throws SQLException, ClassNotFoundException {
+        String sql = "SELECT 1 FROM shares WHERE group_id = ? AND media_id = ?";
+        try (Connection con = DatabaseCon.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, groupId);
+            ps.setInt(2, mediaId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    public Progress getProgress(int userId, int mediaId)
+            throws SQLException, ClassNotFoundException {
+        String sql = "SELECT current_season, current_unit FROM tracks " +
+                     "WHERE owner_id = ? AND media_id = ?";
+        try (Connection con = DatabaseCon.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.setInt(2, mediaId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return new Progress(rs.getInt("current_season"),
+                                        rs.getInt("current_unit"));
+                }
+            }
+        }
+        return new Progress(0, 0);
     }
 
     public boolean createThread(

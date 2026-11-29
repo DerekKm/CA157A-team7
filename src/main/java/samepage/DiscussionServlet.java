@@ -1,7 +1,10 @@
 package samepage;
 
 import java.io.IOException;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -12,267 +15,287 @@ import jakarta.servlet.http.HttpSession;
 
 @WebServlet("/discussions")
 public class DiscussionServlet extends HttpServlet {
-
     private static final long serialVersionUID = 1L;
-
-    private DiscussionDAO dao = new DiscussionDAO();
+    private final DiscussionDAO discussionDAO = new DiscussionDAO();
+    private final GroupDAO groupDAO = new GroupDAO();
 
     @Override
-    protected void doGet(
-            HttpServletRequest request,
-            HttpServletResponse response)
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-
         HttpSession session = request.getSession(false);
-
-        if (session == null ||
-                !(session.getAttribute("user_id") instanceof Integer)) {
-
-            response.sendRedirect(
-                request.getContextPath() + "/login"
-            );
-
+        Integer userId = userId(session);
+        if (userId == null) {
+            response.sendRedirect(request.getContextPath() + "/login");
             return;
         }
+        ensureCsrf(session);
 
         try {
-            int groupId = Integer.parseInt(
-                request.getParameter("groupId")
-            );
-
-            String threadText =
-                request.getParameter("threadId");
-
-            List<DiscussionThread> threads =
-                dao.getThreadsForGroup(groupId);
-
-            request.setAttribute("threads", threads);
-            request.setAttribute("groupId", groupId);
-
-            if (threadText != null &&
-                    !threadText.isBlank()) {
-
-                int threadId =
-                    Integer.parseInt(threadText);
-
-                request.setAttribute(
-                    "selectedThread",
-                    dao.getThread(threadId)
-                );
-
-                request.setAttribute(
-                    "messages",
-                    dao.getMessages(threadId)
-                );
+            int groupId = positiveId(request.getParameter("groupId"));
+            GroupDAO.GroupInfo group = groupDAO.getGroupForUser(userId, groupId);
+            if (group == null) {
+                response.sendRedirect(request.getContextPath() + "/groups");
+                return;
             }
 
-            request.getRequestDispatcher(
-                "/discussions.jsp"
-            ).forward(request, response);
+            String mediaText = request.getParameter("mediaId");
+            Integer selectedMediaId = mediaText == null || mediaText.isBlank()
+                    ? null : positiveId(mediaText);
+            if (selectedMediaId != null &&
+                    !discussionDAO.mediaBelongsToGroup(groupId, selectedMediaId)) {
+                response.sendError(HttpServletResponse.SC_NOT_FOUND,
+                        "Media is not shared with this group.");
+                return;
+            }
 
-        } catch (Exception e) {
+            List<DiscussionThread> threads = discussionDAO.getThreadsForGroup(groupId);
+            DiscussionThread selectedThread = null;
+            List<DiscussionMessage> messages = null;
+            String threadText = request.getParameter("threadId");
+            if (threadText != null && !threadText.isBlank()) {
+                selectedThread = discussionDAO.getThread(
+                        positiveId(threadText), groupId);
+                if (selectedThread == null) {
+                    response.sendError(HttpServletResponse.SC_NOT_FOUND,
+                            "Discussion not found.");
+                    return;
+                }
+                messages = discussionDAO.getMessages(selectedThread.getThreadId());
+                selectedMediaId = selectedThread.getMediaId();
+            }
 
-            throw new ServletException(
-                "Unable to load discussions.",
-                e
-            );
+            Set<Integer> visibleThreads = new HashSet<>();
+            for (DiscussionThread thread : threads) {
+                if (canReveal(userId, thread.getMediaId(),
+                        thread.getSpoilerSeason(), thread.getSpoilerUnit())) {
+                    visibleThreads.add(thread.getThreadId());
+                }
+            }
+            Set<Integer> visibleMessages = new HashSet<>();
+            if (selectedThread != null && messages != null) {
+                for (DiscussionMessage message : messages) {
+                    if (canReveal(userId, selectedThread.getMediaId(),
+                            message.getSpoilerSeason(), message.getSpoilerUnit())) {
+                        visibleMessages.add(message.getMessageId());
+                    }
+                }
+            }
+
+            request.setAttribute("group", group);
+            request.setAttribute("groupId", groupId);
+            request.setAttribute("threads", threads);
+            request.setAttribute("selectedThread", selectedThread);
+            request.setAttribute("messages", messages);
+            request.setAttribute("selectedMediaId", selectedMediaId);
+            request.setAttribute("visibleThreadIds", visibleThreads);
+            request.setAttribute("visibleMessageIds", visibleMessages);
+            request.setAttribute("canCreateThreads",
+                    groupDAO.canCreateThreads(userId, groupId));
+            request.setAttribute("canModerate",
+                    groupDAO.canModerate(userId, groupId));
+            request.setAttribute("currentUserId", userId);
+            request.setAttribute("csrf", session.getAttribute("groupCsrfToken"));
+            request.getRequestDispatcher("/discussions.jsp").forward(request, response);
+        } catch (IllegalArgumentException ex) {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    "Invalid discussion request.");
+        } catch (Exception ex) {
+            throw new ServletException("Unable to load discussions.", ex);
         }
     }
 
     @Override
-    protected void doPost(
-            HttpServletRequest request,
-            HttpServletResponse response)
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-
         request.setCharacterEncoding("UTF-8");
-
-        HttpSession session =
-            request.getSession(false);
-
-        if (session == null ||
-                !(session.getAttribute("user_id") instanceof Integer)) {
-
-            response.sendRedirect(
-                request.getContextPath() + "/login"
-            );
-
+        HttpSession session = request.getSession(false);
+        Integer userId = userId(session);
+        if (userId == null) {
+            response.sendRedirect(request.getContextPath() + "/login");
+            return;
+        }
+        if (session.getAttribute("groupCsrfToken") == null ||
+                !session.getAttribute("groupCsrfToken").equals(
+                        request.getParameter("csrfToken"))) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                    "Invalid form token.");
             return;
         }
 
-        int userId =
-            (Integer) session.getAttribute("user_id");
-
-        String action =
-            request.getParameter("action");
-
         try {
-
+            String action = request.getParameter("action");
             if ("createThread".equals(action)) {
-
-                int groupId = Integer.parseInt(
-                    request.getParameter("groupId")
-                );
-
-                int mediaId = Integer.parseInt(
-                    request.getParameter("mediaId")
-                );
-
-                String title =
-                    request.getParameter("title");
-
-                String topic =
-                    request.getParameter("topic");
-
-                boolean spoiler =
-                    "true".equals(
-                        request.getParameter("isSpoiler")
-                    );
-
-                String seasonText =
-                    request.getParameter("spoilerSeason");
-
-                Integer season = null;
-
-                if (seasonText != null &&
-                        !seasonText.isBlank()) {
-
-                    season =
-                        Integer.parseInt(seasonText);
+                int groupId = positiveId(request.getParameter("groupId"));
+                requireGroupMember(userId, groupId);
+                if (!groupDAO.canCreateThreads(userId, groupId)) {
+                    forbidden(response, "You cannot create discussions.");
+                    return;
                 }
-
-                String spoilerUnit =
-                    request.getParameter("spoilerUnit");
-
-                dao.createThread(
-                    groupId,
-                    mediaId,
-                    userId,
-                    title,
-                    topic,
-                    spoiler,
-                    season,
-                    spoilerUnit
-                );
-
-                response.sendRedirect(
-                    request.getContextPath() +
-                    "/discussions?groupId=" +
-                    groupId
-                );
-
+                int mediaId = positiveId(request.getParameter("mediaId"));
+                if (!discussionDAO.mediaBelongsToGroup(groupId, mediaId)) {
+                    response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                            "Media is not shared with this group.");
+                    return;
+                }
+                String title = required(request.getParameter("title"), 45);
+                String topic = optional(request.getParameter("topic"), 45);
+                Integer season = optionalSeason(request.getParameter("spoilerSeason"));
+                String unit = optional(request.getParameter("spoilerUnit"), 45);
+                discussionDAO.createThread(groupId, mediaId, userId, title, topic,
+                        "true".equals(request.getParameter("isSpoiler")), season, unit);
+                redirectGroup(request, response, groupId, mediaId);
                 return;
             }
 
             if ("createMessage".equals(action)) {
+                int threadId = positiveId(request.getParameter("threadId"));
+                DiscussionThread thread = requireThread(threadId, userId);
+                String content = required(request.getParameter("content"), 200);
+                Integer season = optionalSeason(request.getParameter("spoilerSeason"));
+                String unit = optional(request.getParameter("spoilerUnit"), 45);
+                discussionDAO.createMessage(threadId, userId, content, season, unit);
+                redirectThread(request, response, thread);
+                return;
+            }
 
-                int threadId = Integer.parseInt(
-                    request.getParameter("threadId")
-                );
-
-                String content =
-                    request.getParameter("content");
-
-                String seasonText =
-                    request.getParameter("spoilerSeason");
-
-                Integer season = null;
-
-                if (seasonText != null &&
-                        !seasonText.isBlank()) {
-
-                    season =
-                        Integer.parseInt(seasonText);
+            if ("deleteThread".equals(action)) {
+                int threadId = positiveId(request.getParameter("threadId"));
+                DiscussionThread thread = requireThread(threadId, userId);
+                boolean allowed = thread.getCreatorId() == userId ||
+                        groupDAO.canModerate(userId, thread.getGroupId());
+                if (!allowed) {
+                    forbidden(response, "You cannot delete this discussion.");
+                    return;
                 }
-
-                String spoilerUnit =
-                    request.getParameter("spoilerUnit");
-
-                dao.createMessage(
-                    threadId,
-                    userId,
-                    content,
-                    season,
-                    spoilerUnit
-                );
-
-                DiscussionThread thread =
-                    dao.getThread(threadId);
-
-                response.sendRedirect(
-                    request.getContextPath() +
-                    "/discussions?groupId=" +
-                    thread.getGroupId() +
-                    "&threadId=" +
-                    threadId
-                );
-
+                discussionDAO.deleteThread(threadId);
+                redirectGroup(request, response, thread.getGroupId(), thread.getMediaId());
                 return;
             }
 
-            if ("deleteMessage".equals(action)) {
-
-                int messageId = Integer.parseInt(
-                    request.getParameter("messageId")
-                );
-
-                int threadId = Integer.parseInt(
-                    request.getParameter("threadId")
-                );
-
-                dao.deleteMessage(messageId);
-
-                DiscussionThread thread =
-                    dao.getThread(threadId);
-
-                response.sendRedirect(
-                    request.getContextPath() +
-                    "/discussions?groupId=" +
-                    thread.getGroupId() +
-                    "&threadId=" +
-                    threadId
-                );
-
+            if ("deleteMessage".equals(action) || "hideMessage".equals(action)) {
+                int messageId = positiveId(request.getParameter("messageId"));
+                DiscussionMessage message = discussionDAO.getMessage(messageId);
+                if (message == null) {
+                    response.sendError(HttpServletResponse.SC_NOT_FOUND,
+                            "Message not found.");
+                    return;
+                }
+                DiscussionThread thread = requireThread(message.getThreadId(), userId);
+                boolean moderator = groupDAO.canModerate(userId, thread.getGroupId());
+                if ("hideMessage".equals(action)) {
+                    if (!moderator) {
+                        forbidden(response, "Only moderators can hide messages.");
+                        return;
+                    }
+                    discussionDAO.hideMessage(messageId);
+                } else {
+                    if (message.getAuthorId() != userId && !moderator) {
+                        forbidden(response, "You can only delete your own messages.");
+                        return;
+                    }
+                    discussionDAO.deleteMessage(messageId);
+                }
+                redirectThread(request, response, thread);
                 return;
             }
-
-            if ("hideMessage".equals(action)) {
-
-                int messageId = Integer.parseInt(
-                    request.getParameter("messageId")
-                );
-
-                int threadId = Integer.parseInt(
-                    request.getParameter("threadId")
-                );
-
-                dao.hideMessage(messageId);
-
-                DiscussionThread thread =
-                    dao.getThread(threadId);
-
-                response.sendRedirect(
-                    request.getContextPath() +
-                    "/discussions?groupId=" +
-                    thread.getGroupId() +
-                    "&threadId=" +
-                    threadId
-                );
-
-                return;
-            }
-
-            response.sendError(
-                HttpServletResponse.SC_BAD_REQUEST,
-                "Unknown action."
-            );
-
-        } catch (Exception e) {
-
-            throw new ServletException(
-                "Unable to update discussion.",
-                e
-            );
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Unknown action.");
+        } catch (IllegalArgumentException ex) {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST, ex.getMessage());
+        } catch (Exception ex) {
+            throw new ServletException("Unable to update discussion.", ex);
         }
+    }
+
+    private DiscussionThread requireThread(int threadId, int userId) throws Exception {
+        DiscussionThread thread = discussionDAO.getThread(threadId);
+        if (thread == null ||
+                groupDAO.getGroupForUser(userId, thread.getGroupId()) == null) {
+            throw new IllegalArgumentException("Discussion not found or access denied.");
+        }
+        return thread;
+    }
+
+    private void requireGroupMember(int userId, int groupId) throws Exception {
+        if (groupDAO.getGroupForUser(userId, groupId) == null) {
+            throw new IllegalArgumentException("Group not found or access denied.");
+        }
+    }
+
+    private boolean canReveal(int userId, int mediaId, Integer season, String unit)
+            throws Exception {
+        if (season == null && (unit == null || unit.isBlank())) return true;
+        DiscussionDAO.Progress progress = discussionDAO.getProgress(userId, mediaId);
+        int requiredSeason = season == null ? 0 : season;
+        int requiredUnit = numericUnit(unit);
+        return progress.season() > requiredSeason ||
+                (progress.season() == requiredSeason && progress.unit() >= requiredUnit);
+    }
+
+    private static int numericUnit(String unit) {
+        if (unit == null || unit.isBlank()) return 0;
+        try { return Integer.parseInt(unit.trim()); }
+        catch (NumberFormatException ex) { return Integer.MAX_VALUE; }
+    }
+
+    private static Integer optionalSeason(String value) {
+        if (value == null || value.isBlank()) return null;
+        int result = Integer.parseInt(value.trim());
+        if (result < 0) throw new IllegalArgumentException("Season cannot be negative.");
+        return result;
+    }
+
+    private static String required(String value, int max) {
+        String result = value == null ? "" : value.trim();
+        if (result.isEmpty() || result.length() > max) {
+            throw new IllegalArgumentException("Input is required and must be " + max + " characters or fewer.");
+        }
+        return result;
+    }
+
+    private static String optional(String value, int max) {
+        String result = value == null ? "" : value.trim();
+        if (result.length() > max) {
+            throw new IllegalArgumentException("Input must be " + max + " characters or fewer.");
+        }
+        return result;
+    }
+
+    private static Integer userId(HttpSession session) {
+        return session != null && session.getAttribute("user_id") instanceof Integer
+                ? (Integer) session.getAttribute("user_id") : null;
+    }
+
+    private static void ensureCsrf(HttpSession session) {
+        if (session.getAttribute("groupCsrfToken") == null) {
+            session.setAttribute("groupCsrfToken", UUID.randomUUID().toString());
+        }
+    }
+
+    private static int positiveId(String value) {
+        try {
+            int id = Integer.parseInt(value);
+            if (id > 0) return id;
+        } catch (Exception ignored) {}
+        throw new IllegalArgumentException("ID must be a positive number.");
+    }
+
+    private static void forbidden(HttpServletResponse response, String message)
+            throws IOException {
+        response.sendError(HttpServletResponse.SC_FORBIDDEN, message);
+    }
+
+    private void redirectGroup(HttpServletRequest request,
+                               HttpServletResponse response,
+                               int groupId, int mediaId) throws IOException {
+        response.sendRedirect(request.getContextPath() +
+                "/discussions?groupId=" + groupId + "&mediaId=" + mediaId);
+    }
+
+    private void redirectThread(HttpServletRequest request,
+                                HttpServletResponse response,
+                                DiscussionThread thread) throws IOException {
+        response.sendRedirect(request.getContextPath() +
+                "/discussions?groupId=" + thread.getGroupId() +
+                "&threadId=" + thread.getThreadId());
     }
 }
