@@ -157,6 +157,8 @@
 
     <link rel="stylesheet"
           href="<%= ctx %>/css/styles.css">
+    <link rel="stylesheet"
+      href="<%= ctx %>/css/media-covers.css">
 
     <style>
         .gm-main {
@@ -518,6 +520,27 @@
 		
 		.gm-announcement-form button {
 		    align-self: flex-start;
+		}
+		
+		.gm-discussion-btn {
+		    display: flex;
+		    justify-content: center;
+		    align-items: center;
+		    padding: 11px 16px;
+		    margin-top: 14px;
+		    background: rgba(130, 160, 255, 0.1);
+		    color: var(--accent);
+		    border: 1px solid var(--accent);
+		    border-radius: 9px;
+		    font-size: 14px;
+		    font-weight: 600;
+		    text-decoration: none;
+		    transition: 0.2s ease;
+		}
+		
+		.gm-discussion-btn:hover {
+		    background: var(--accent);
+		    color: #091120;
 		}
 		        
     </style>
@@ -1146,6 +1169,24 @@
                     <% for (Media media : groupMedia) { %>
 
                         <article class="gm-card">
+                        <%
+						    String cover = media.getCoverImageUrl();
+						
+						    if (cover == null ||
+						        !cover.matches("/covers/[a-zA-Z0-9._-]+\\.(jpg|jpeg|png|webp|svg)")) {
+						
+						        cover = "/covers/placeholder.svg";
+						    }
+						%>
+						
+						<img class="sp-media-cover"
+						     src="<%= ctx %><%= escapeHtml(cover) %>"
+						     alt="Cover for <%= escapeHtml(media.getTitle()) %>"
+						     loading="lazy"
+						     width="200"
+						     height="300"
+						     data-fallback="<%= ctx %>/covers/placeholder.svg"
+						     onerror="this.onerror=null;this.src=this.dataset.fallback;">
 
                             <h3>
                                 <%= escapeHtml(media.getTitle()) %>
@@ -1244,6 +1285,11 @@
 							    <% } %>
 							
 							</details>
+
+                            <a class="gm-discussion-btn"
+							   href="<%= ctx %>/discussions?groupId=<%= group.groupId() %>&mediaId=<%= media.getMediaId() %>">
+							    Open Discussions →
+							</a>
 
                             <% if (canEdit) { %>
 

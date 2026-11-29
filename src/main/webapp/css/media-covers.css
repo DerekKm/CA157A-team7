@@ -1,0 +1,47 @@
+.sp-media-cover {
+    display: block;
+    width: min(100%, 200px);
+    height: auto;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    object-position: center;
+
+    background: var(--surface-2, #20283c);
+    border: 1px solid var(--border, #33415d);
+    border-radius: 10px;
+
+    margin: 0 auto 16px;
+}
+
+.sp-cover-credits {
+    font-size: 12px;
+    margin: 0 0 16px;
+}
+
+.sp-cover-credits a {
+    color: var(--accent, #91aaff);
+}
+
+/* Homepage discovery covers */
+
+.sp-mini-cover.sp-home-mini {
+    width: 52px;
+    height: 78px;
+    object-fit: cover;
+    border-radius: 8px;
+    display: block;
+}
+
+/* Homepage featured covers */
+
+.sp-featured-cover.sp-home-poster {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    object-position: center;
+    padding: 0;
+    border-radius: 14px;
+    box-sizing: border-box;
+}

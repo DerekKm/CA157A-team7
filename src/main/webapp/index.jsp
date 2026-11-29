@@ -11,6 +11,29 @@
     boolean loggedIn =
         activeSession != null &&
         activeSession.getAttribute("user_id") instanceof Integer;
+    
+    String[][] featured = {
+    	    {
+    	        "Interstellar",
+    	        "Movie · Sci-Fi · 2014",
+    	        "interstellar-movie.jpg"
+    	    },
+    	    {
+    	        "Frieren: Beyond Journey's End",
+    	        "Anime · Fantasy · 2023",
+    	        "frieren-beyond-journey-s-end-animated-show.jpg"
+    	    },
+    	    {
+    	        "The Last of Us",
+    	        "Series · Game-Adapted · 2023",
+    	        "the-last-of-us-tv-show.jpg"
+    	    },
+    	    {
+    	        "Dune",
+    	        "Book · Sci-Fi · 1965",
+    	        "dune-book.jpg"
+    	    }
+    	};
 %>
 
 <!DOCTYPE html>
@@ -24,6 +47,8 @@
 
     <link rel="stylesheet"
           href="<%= ctx %>/css/styles.css">
+    <link rel="stylesheet"
+      href="<%= ctx %>/css/media-covers.css">
 </head>
 
 <body class="sp-page">
@@ -173,50 +198,35 @@
                         <span class="sp-live-dot"></span>
                     </div>
 
-                    <a class="sp-preview-item"
-                       href="<%= ctx %>/media?q=Star+Odyssey">
+                    <% for (int i = 0; i < 3; i++) {
 
-                        <div class="sp-mini-cover sp-cover-space">
-                            SO
-                        </div>
-
-                        <div>
-                            <strong>Star Odyssey</strong>
-                            <span>Series · Sci-Fi · 2022</span>
-                        </div>
-
-                        <span class="sp-item-arrow">›</span>
-                    </a>
-
-                    <a class="sp-preview-item"
-                       href="<%= ctx %>/media?q=Blade+Spirits">
-
-                        <div class="sp-mini-cover sp-cover-blade">
-                            BS
-                        </div>
-
-                        <div>
-                            <strong>Blade Spirits</strong>
-                            <span>Anime · Fantasy · 2021</span>
-                        </div>
-
-                        <span class="sp-item-arrow">›</span>
-                    </a>
-
-                    <a class="sp-preview-item"
-                       href="<%= ctx %>/media?q=Kingdom+of+Ash">
-
-                        <div class="sp-mini-cover sp-cover-ash">
-                            KA
-                        </div>
-
-                        <div>
-                            <strong>Kingdom of Ash</strong>
-                            <span>Series · Drama · 2020</span>
-                        </div>
-
-                        <span class="sp-item-arrow">›</span>
-                    </a>
+					    String[] item = featured[i];
+					
+					    String query = java.net.URLEncoder.encode(
+					        item[0],
+					        java.nio.charset.StandardCharsets.UTF_8
+					    );
+					%>
+					
+					    <a class="sp-preview-item"
+					       href="<%= ctx %>/media?q=<%= query %>">
+					
+					        <img class="sp-mini-cover sp-home-mini"
+					             src="<%= ctx %>/covers/<%= item[2] %>"
+					             alt="<%= item[0] %>"
+					             data-fallback="<%= ctx %>/covers/placeholder.svg"
+					             onerror="this.onerror=null;this.src=this.dataset.fallback;">
+					
+					        <div>
+					            <strong><%= item[0] %></strong>
+					            <span><%= item[1] %></span>
+					        </div>
+					
+					        <span class="sp-item-arrow">›</span>
+					
+					    </a>
+					
+					<% } %>
 
                     <div class="sp-preview-bottom">
                         Your watchlist starts with one story.
@@ -253,73 +263,39 @@
 
                 </div>
 
-                <div class="sp-featured-grid">
+                
 
-                    <!-- STAR ODYSSEY -->
-                    <a class="sp-featured-card"
-                       href="<%= ctx %>/media?q=Star+Odyssey">
+                   <div class="sp-featured-grid">
 
-                        <div class="sp-featured-cover sp-cover-space">
-                            <span>SCI-FI</span>
-                            <b>SO</b>
-                        </div>
+				    <% for (String[] item : featured) {
+				
+				        String query = java.net.URLEncoder.encode(
+				            item[0],
+				            java.nio.charset.StandardCharsets.UTF_8
+				        );
+				    %>
+				
+				        <a class="sp-featured-card"
+				           href="<%= ctx %>/media?q=<%= query %>">
+				
+				            <img class="sp-featured-cover sp-home-poster"
+				                 src="<%= ctx %>/covers/<%= item[2] %>"
+				                 alt="<%= item[0] %>"
+				                 data-fallback="<%= ctx %>/covers/placeholder.svg"
+				                 onerror="this.onerror=null;this.src=this.dataset.fallback;">
+				
+				            <div class="sp-card-detail">
+				                <h3><%= item[0] %></h3>
+				                <p><%= item[1] %></p>
+				            </div>
+				
+				        </a>
+				
+				    <% } %>
+				
+				</div>
 
-                        <div class="sp-card-detail">
-                            <h3>Star Odyssey</h3>
-                            <p>Series · 2022</p>
-                        </div>
-
-                    </a>
-
-                    <!-- BLADE SPIRITS -->
-                    <a class="sp-featured-card"
-                       href="<%= ctx %>/media?q=Blade+Spirits">
-
-                        <div class="sp-featured-cover sp-cover-blade">
-                            <span>ANIME</span>
-                            <b>BS</b>
-                        </div>
-
-                        <div class="sp-card-detail">
-                            <h3>Blade Spirits</h3>
-                            <p>Anime · 2021</p>
-                        </div>
-
-                    </a>
-
-                    <!-- KINGDOM OF ASH -->
-                    <a class="sp-featured-card"
-                       href="<%= ctx %>/media?q=Kingdom+of+Ash">
-
-                        <div class="sp-featured-cover sp-cover-ash">
-                            <span>FANTASY</span>
-                            <b>KA</b>
-                        </div>
-
-                        <div class="sp-card-detail">
-                            <h3>Kingdom of Ash</h3>
-                            <p>Series · 2020</p>
-                        </div>
-
-                    </a>
-
-                    <!-- NIGHTFALL -->
-                    <a class="sp-featured-card"
-                       href="<%= ctx %>/media?q=Nightfall">
-
-                        <div class="sp-featured-cover sp-cover-night">
-                            <span>HORROR</span>
-                            <b>NF</b>
-                        </div>
-
-                        <div class="sp-card-detail">
-                            <h3>Nightfall</h3>
-                            <p>Series · 2022</p>
-                        </div>
-
-                    </a>
-
-                </div>
+                
             </div>
         </section>
 

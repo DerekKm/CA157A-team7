@@ -36,6 +36,9 @@
 
     <link rel="stylesheet"
           href="<%= ctx %>/css/styles.css">
+          
+    <link rel="stylesheet"
+      href="<%= ctx %>/css/media-covers.css">
 
     <style>
         .library-main {
@@ -263,6 +266,8 @@
                 </div>
 
                 <span class="library-count">
+                
+                
                     <%= total %> Saved <%= total == 1
                         ? "Title" : "Titles" %>
                 </span>
@@ -291,6 +296,24 @@
                     <% for (Track track : tracks) { %>
 
                         <article class="library-card">
+                        <%
+						    String cover = track.getCoverImageUrl();
+						
+						    if (cover == null ||
+						        !cover.matches("/covers/[a-zA-Z0-9._-]+\\.(jpg|jpeg|png|webp|svg)")) {
+						
+						        cover = "/covers/placeholder.svg";
+						    }
+						%>
+						
+						<img class="sp-media-cover"
+						     src="<%= ctx %><%= escapeHtml(cover) %>"
+						     alt="Cover for <%= escapeHtml(track.getTitle()) %>"
+						     loading="lazy"
+						     width="200"
+						     height="300"
+						     data-fallback="<%= ctx %>/covers/placeholder.svg"
+						     onerror="this.onerror=null;this.src=this.dataset.fallback;">
 
                             <span class="library-type">
                                 <%= escapeHtml(
