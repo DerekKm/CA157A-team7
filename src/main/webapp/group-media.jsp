@@ -8,6 +8,8 @@
 <%@ page import="jakarta.servlet.http.HttpSession" %>
 <%@ page import="samepage.GroupDAO.GroupMember" %>
 <%@ page import="samepage.GroupDAO.UserSearchResult" %>
+<%@ page import="samepage.GroupDAO.MemberProgress" %>
+<%@ page import="samepage.GroupDAO.Announcement" %>
 
 <%!
     private String escapeHtml(String value) {
@@ -40,6 +42,19 @@
 
     List<Media> groupMedia =
         (List<Media>) request.getAttribute("groupMedia");
+    
+    List<MemberProgress> groupProgress =
+    	    (List<MemberProgress>)
+    	        request.getAttribute("groupProgress");
+    
+  	List<Announcement> announcements =
+    	    (List<Announcement>)
+    	        request.getAttribute("announcements");
+
+    boolean canPostAnnouncements =
+    	    Boolean.TRUE.equals(
+    	        request.getAttribute("canPostAnnouncements")
+    	    );
 
     List<Media> availableMedia =
         (List<Media>) request.getAttribute("availableMedia");
@@ -64,6 +79,8 @@
     	        request.getAttribute("userSearchResults");
 
     HttpSession activeSession = request.getSession(false);
+    int currentUserId =
+    	    (Integer) activeSession.getAttribute("user_id");
 
     String csrf = (String)
         activeSession.getAttribute("groupCsrfToken");
@@ -89,6 +106,43 @@
 
     if ("memberNotAdded".equals(status)) {
         message = "User not found or already in this group.";
+    }
+    if ("roleChanged".equals(status)) {
+        message = "Member role updated successfully.";
+    }
+
+    if ("roleNotChanged".equals(status)) {
+        message = "Unable to update member role.";
+    }
+
+    if ("memberRemoved".equals(status)) {
+        message = "Member removed successfully.";
+    }
+
+    if ("memberNotRemoved".equals(status)) {
+        message = "Unable to remove member.";
+    }
+    if ("permissionDenied".equals(status)) {
+        message = "You no longer have permission to edit this group's media.";
+    }
+    if ("announcementCreated".equals(status)) {
+        message = "Announcement posted successfully.";
+    }
+
+    if ("announcementDeleted".equals(status)) {
+        message = "Announcement deleted successfully.";
+    }
+
+    if ("announcementFailed".equals(status)) {
+        message = "Unable to complete announcement action.";
+    }
+
+    if ("invalidAnnouncement".equals(status)) {
+        message = "Please enter a valid announcement title and content.";
+    }
+
+    if ("announcementPermissionDenied".equals(status)) {
+        message = "You no longer have permission to manage announcements.";
     }
 %>
 
@@ -315,7 +369,157 @@
 		    color: white;
 		}
         
-        
+        .gm-progress {
+		    border-top: 1px solid var(--border);
+		    padding-top: 14px;
+		    margin-top: 8px;
+		}
+		
+		.gm-progress summary {
+		    cursor: pointer;
+		    color: var(--accent);
+		    font-size: 14px;
+		    font-weight: 600;
+		}
+		
+		.gm-progress-row {
+		    display: flex;
+		    justify-content: space-between;
+		    align-items: flex-start;
+		    flex-wrap: wrap;
+		    gap: 8px;
+		    padding: 12px 0;
+		    border-bottom: 1px solid var(--border);
+		    overflow-wrap: anywhere;
+		}
+		
+		.gm-progress-row:last-child {
+		    border-bottom: none;
+		}
+		
+		.gm-progress-name {
+		    font-size: 14px;
+		    font-weight: 600;
+		}
+		
+		.gm-progress-detail {
+		    color: var(--muted);
+		    font-size: 12px;
+		    margin-top: 4px;
+		}
+		
+		.gm-progress-status {
+		    color: var(--accent);
+		    font-size: 12px;
+		}
+		
+		.gm-member-controls {
+		    display: flex;
+		    flex-wrap: wrap;
+		    align-items: center;
+		    gap: 10px;
+		}
+		
+		.gm-role-form {
+		    display: flex;
+		    align-items: center;
+		    gap: 8px;
+		}
+		
+		.gm-role-select {
+		    background: var(--surface);
+		    color: inherit;
+		    border: 1px solid var(--border);
+		    border-radius: 8px;
+		    padding: 10px 12px;
+		    font-size: 14px;
+		    cursor: pointer;
+		}
+		
+		.gm-member-row {
+		    flex-wrap: wrap;
+		    gap: 12px;
+		}
+		
+		.gm-announcements {
+		    background: var(--surface);
+		    border: 1px solid var(--border);
+		    border-radius: 16px;
+		    padding: 25px;
+		    margin-bottom: 30px;
+		}
+		
+		.gm-announcements h2 {
+		    margin-bottom: 18px;
+		}
+		
+		.gm-announcement-card {
+		    background: var(--surface-2);
+		    border: 1px solid var(--border);
+		    border-radius: 10px;
+		    padding: 18px;
+		    margin-bottom: 14px;
+		    overflow-wrap: anywhere;
+		}
+		
+		.gm-announcement-pinned {
+		    border-left: 3px solid var(--accent);
+		}
+		
+		.gm-announcement-pin {
+		    color: var(--accent);
+		    font-size: 12px;
+		    font-weight: 600;
+		    margin-bottom: 8px;
+		}
+		
+		.gm-announcement-content {
+		    margin: 10px 0;
+		    white-space: pre-wrap;
+		}
+		
+		.gm-announcement-meta {
+		    color: var(--muted);
+		    font-size: 12px;
+		    margin-bottom: 12px;
+		}
+		
+		.gm-announcement-form {
+		    display: flex;
+		    flex-direction: column;
+		    gap: 12px;
+		    border-top: 1px solid var(--border);
+		    padding-top: 20px;
+		    margin-top: 20px;
+		}
+		
+		.gm-announcement-form input[type="text"],
+		.gm-announcement-form textarea {
+		    width: 100%;
+		    box-sizing: border-box;
+		    background: var(--surface-2);
+		    color: inherit;
+		    border: 1px solid var(--border);
+		    border-radius: 8px;
+		    padding: 12px;
+		    font: inherit;
+		}
+		
+		.gm-announcement-form textarea {
+		    min-height: 100px;
+		    resize: vertical;
+		}
+		
+		.gm-announcement-form label {
+		    display: flex;
+		    align-items: center;
+		    gap: 8px;
+		}
+		
+		.gm-announcement-form button {
+		    align-self: flex-start;
+		}
+		        
     </style>
 </head>
 
@@ -394,6 +598,150 @@
                 </p>
             <% } %>
             
+            <!-- GROUP ANNOUNCEMENTS -->
+			<section class="gm-announcements">
+			
+			    <h2>Announcements</h2>
+			
+			    <% if (announcements == null
+			            || announcements.isEmpty()) { %>
+			
+			        <p class="gm-member-role">
+			            No announcements yet.
+			        </p>
+			
+			    <% } else { %>
+			
+			        <% for (Announcement a : announcements) { %>
+			
+			            <div class="gm-announcement-card
+			                <%= a.pinned()
+			                    ? "gm-announcement-pinned" : "" %>">
+			
+			                <% if (a.pinned()) { %>
+			
+			                    <div class="gm-announcement-pin">
+			                        &#128204; Pinned
+			                    </div>
+			
+			                <% } %>
+			
+			                <h3>
+			                    <%= escapeHtml(a.title()) %>
+			                </h3>
+			
+			                <p class="gm-announcement-content"><%= escapeHtml(a.content()) %></p>
+			
+			                <div class="gm-announcement-meta">
+			
+			                    Posted by
+			                    <%= escapeHtml(a.username()) %>
+			
+			                    <% if (a.createdAt() != null) { %>
+			
+			                        &middot;
+			
+			                        <%= a.createdAt().toLocalDateTime()
+			                            .format(
+			                                java.time.format.DateTimeFormatter
+			                                    .ofPattern("MMM d, yyyy h:mm a")
+			                            ) %>
+			
+			                    <% } %>
+			
+			                </div>
+			
+			                <% if (canPostAnnouncements
+			                        && (isOwner
+			                            || currentUserId == a.authorId())) { %>
+			
+			                    <!-- DELETE ANNOUNCEMENT -->
+			                    <form action="<%= ctx %>/groups"
+			                          method="post"
+			                          onsubmit="return confirm(
+			                              'Delete this announcement?'
+			                          );">
+			
+			                        <input type="hidden"
+			                               name="csrfToken"
+			                               value="<%= escapeHtml(csrf) %>">
+			
+			                        <input type="hidden"
+			                               name="action"
+			                               value="deleteAnnouncement">
+			
+			                        <input type="hidden"
+			                               name="groupId"
+			                               value="<%= group.groupId() %>">
+			
+			                        <input type="hidden"
+			                               name="announcementId"
+			                               value="<%= a.announcementId() %>">
+			
+			                        <button class="gm-danger-btn"
+			                                type="submit">
+			                            Delete
+			                        </button>
+			
+			                    </form>
+			
+			                <% } %>
+			
+			            </div>
+			
+			        <% } %>
+			
+			    <% } %>
+			
+			    <% if (canPostAnnouncements) { %>
+			
+			        <!-- CREATE ANNOUNCEMENT -->
+			        <form class="gm-announcement-form"
+			              action="<%= ctx %>/groups"
+			              method="post">
+			
+			            <h3>Create Announcement</h3>
+			
+			            <input type="hidden"
+			                   name="csrfToken"
+			                   value="<%= escapeHtml(csrf) %>">
+			
+			            <input type="hidden"
+			                   name="action"
+			                   value="createAnnouncement">
+			
+			            <input type="hidden"
+			                   name="groupId"
+			                   value="<%= group.groupId() %>">
+			
+			            <input type="text"
+			                   name="title"
+			                   placeholder="Announcement title"
+			                   maxlength="45"
+			                   required>
+			
+			            <textarea name="content"
+			                      placeholder="Write your announcement..."
+			                      maxlength="200"
+			                      required></textarea>
+			
+			            <label>
+			                <input type="checkbox"
+			                       name="pinned"
+			                       value="true">
+			
+			                Pin announcement
+			            </label>
+			
+			            <button class="sp-btn" type="submit">
+			                Post Announcement
+			            </button>
+			
+			        </form>
+			
+			    <% } %>
+			
+			</section>
             <!-- GROUP MEMBERS -->
 			<section class="gm-members">
 			
@@ -413,10 +761,91 @@
 			                    <%= escapeHtml(member.username()) %>
 			                </strong>
 			
-			                <span class="gm-member-role">
-			                    <%= member.owner()
-			                        ? "Owner" : "Member" %>
-			                </span>
+			                	<div class="gm-member-controls">
+
+							    <span class="gm-member-role">
+							        <%= escapeHtml(member.roleName()) %>
+							    </span>
+							
+							    <% if (isOwner && !member.owner()) { %>
+							
+							        <!-- CHANGE MEMBER ROLE -->
+							        <form class="gm-role-form"
+							              action="<%= ctx %>/groups"
+							              method="post">
+							
+							            <input type="hidden"
+							                   name="csrfToken"
+							                   value="<%= escapeHtml(csrf) %>">
+							
+							            <input type="hidden"
+							                   name="action"
+							                   value="changeRole">
+							
+							            <input type="hidden"
+							                   name="groupId"
+							                   value="<%= group.groupId() %>">
+							
+							            <input type="hidden"
+							                   name="memberId"
+							                   value="<%= member.userId() %>">
+							
+							            <select class="gm-role-select"
+							                    name="roleName">
+							
+							                <option value="Member"
+							                    <%= "Member".equals(member.roleName())
+							                        ? "selected" : "" %>>
+							                    Member
+							                </option>
+							
+							                <option value="Moderator"
+							                    <%= "Moderator".equals(member.roleName())
+							                        ? "selected" : "" %>>
+							                    Moderator
+							                </option>
+							
+							            </select>
+							
+							            <button class="sp-btn" type="submit">
+							                Save
+							            </button>
+							
+							        </form>
+							
+							        <!-- REMOVE MEMBER -->
+							        <form action="<%= ctx %>/groups"
+							              method="post"
+							              onsubmit="return confirm(
+							                  'Remove this member from the group?'
+							              );">
+							
+							            <input type="hidden"
+							                   name="csrfToken"
+							                   value="<%= escapeHtml(csrf) %>">
+							
+							            <input type="hidden"
+							                   name="action"
+							                   value="removeMember">
+							
+							            <input type="hidden"
+							                   name="groupId"
+							                   value="<%= group.groupId() %>">
+							
+							            <input type="hidden"
+							                   name="memberId"
+							                   value="<%= member.userId() %>">
+							
+							            <button class="gm-danger-btn"
+							                    type="submit">
+							                Remove
+							            </button>
+							
+							        </form>
+							
+							    <% } %>
+							
+							</div>
 			
 			            </div>
 			
@@ -734,7 +1163,87 @@
 
                             <p class="gm-meta">
                                 Genre: <%= escapeHtml(media.getGenre()) %>
+                                
                             </p>
+                            <!-- GROUP MEMBER PROGRESS -->
+							<details class="gm-progress">
+							
+							    <summary>
+							        View Member Progress
+							        (<%= groupMembers == null
+							            ? 0 : groupMembers.size() %>)
+							    </summary>
+							
+							    <% if (groupProgress != null) { %>
+							
+							        <% for (MemberProgress progress : groupProgress) { %>
+							
+							            <% if (progress.mediaId() != media.getMediaId()) {
+							                continue;
+							            } %>
+							
+							            <div class="gm-progress-row">
+							
+							                <div>
+							
+							                    <div class="gm-progress-name">
+							                        <%= escapeHtml(progress.username()) %>
+							                    </div>
+							
+							                    <% if (progress.tracking()) { %>
+							
+							                        <div class="gm-progress-detail">
+							
+							                            Season:
+							                            <%= progress.season() == null
+							                                ? "—" : progress.season() %>
+							
+							                            ·
+							
+							                            Episode / Chapter:
+							                            <%= progress.unit() == null
+							                                || progress.unit().isBlank()
+							                                ? "—"
+							                                : escapeHtml(progress.unit()) %>
+							
+							                        </div>
+							
+							                    <% } else { %>
+							
+							                        <div class="gm-progress-detail">
+							                            Not added to My List
+							                        </div>
+							
+							                    <% } %>
+							
+							                </div>
+							
+							                <span class="gm-progress-status">
+							
+							                    <% if (!progress.tracking()) { %>
+							
+							                        Not tracking
+							
+							                    <% } else if (progress.status() == null
+							                            || progress.status().isBlank()) { %>
+							
+							                        Status not set
+							
+							                    <% } else { %>
+							
+							                        <%= escapeHtml(progress.status()) %>
+							
+							                    <% } %>
+							
+							                </span>
+							
+							            </div>
+							
+							        <% } %>
+							
+							    <% } %>
+							
+							</details>
 
                             <% if (canEdit) { %>
 
@@ -784,6 +1293,6 @@
         </div>
     </footer>
 
-
+	<script src="<%= ctx %>/js/scroll-restore.js"></script>
 </body>
 </html>

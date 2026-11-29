@@ -125,6 +125,15 @@
             border: 1px dashed var(--border);
             border-radius: 12px;
         }
+        .group-notice {
+		    background: var(--surface);
+		    border: 1px solid var(--border);
+		    border-left: 3px solid var(--accent);
+		    border-radius: 10px;
+		    padding: 16px;
+		    margin-bottom: 25px;
+		    color: var(--text);
+		}
     </style>
 </head>
 
@@ -179,6 +188,16 @@
             <p class="group-intro">
                 Manage your groups and explore shared media.
             </p>
+            
+            <% if ("groupUnavailable".equals(
+			        request.getParameter("status"))) { %>
+			
+			    <div class="group-notice">
+			        This group no longer exists or you no longer
+			        have access to it.
+			    </div>
+			
+			<% } %>
 
             <!-- EXISTING GROUPS -->
             <% if (groups == null || groups.isEmpty()) { %>
