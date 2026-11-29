@@ -25,6 +25,8 @@
     List<DiscussionMessage> messages = (List<DiscussionMessage>) request.getAttribute("messages");
     Set<Integer> visibleThreads = (Set<Integer>) request.getAttribute("visibleThreadIds");
     Set<Integer> visibleMessages = (Set<Integer>) request.getAttribute("visibleMessageIds");
+    boolean selectedVisible = selected == null ||
+        (visibleThreads != null && visibleThreads.contains(selected.getThreadId()));
 %>
 <!DOCTYPE html>
 <html lang="en">
@@ -84,7 +86,7 @@
             %>
                 <a class="discussion-item <%= selected != null && selected.getThreadId() == thread.getThreadId() ? "active" : "" %>"
                    href="<%= ctx %>/discussions?groupId=<%= groupId %>&threadId=<%= thread.getThreadId() %>">
-                    <h3><%= escapeHtml(thread.getTitle()) %></h3>
+                    <h3><%= thread.isSpoiler() && !visible ? "Spoiler-protected discussion" : escapeHtml(thread.getTitle()) %></h3>
                     <p class="discussion-muted">By <%= escapeHtml(thread.getCreatorUsername()) %></p>
                     <% if (thread.isSpoiler() && !visible) { %>
                         <p class="discussion-spoiler">Spoiler-protected discussion</p>
@@ -122,8 +124,13 @@
                 <h2>Select a discussion</h2>
                 <p class="discussion-muted">Choose a discussion from the left.</p>
             <% } else { %>
-                <h2><%= escapeHtml(selected.getTitle()) %></h2>
-                <p class="discussion-muted"><%= escapeHtml(selected.getTopic()) %></p>
+                <% if (selectedVisible) { %>
+                    <h2><%= escapeHtml(selected.getTitle()) %></h2>
+                    <p class="discussion-muted"><%= escapeHtml(selected.getTopic()) %></p>
+                <% } else { %>
+                    <h2>Spoiler-protected discussion</h2>
+                    <p class="discussion-spoiler">Your progress has not reached this discussion's spoiler threshold.</p>
+                <% } %>
                 <% if (selected.getCreatorId() == currentUserId || canModerate) { %>
                     <form action="<%= ctx %>/discussions" method="post" onsubmit="return confirm('Delete this discussion and its messages?');">
                         <input type="hidden" name="csrfToken" value="<%= escapeHtml(csrf) %>">
@@ -140,7 +147,7 @@
                         <strong><%= escapeHtml(message.getAuthorUsername()) %></strong>
                         <% if (message.isHidden()) { %>
                             <p class="discussion-muted">This message was hidden by a moderator.</p>
-                        <% } else if (message.getSpoilerSeason() != null && !visible) { %>
+                        <% } else if (!visible) { %>
                             <details><summary class="discussion-spoiler">Reveal spoiler</summary><p><%= escapeHtml(message.getContent()) %></p></details>
                         <% } else { %>
                             <p><%= escapeHtml(message.getContent()) %></p>

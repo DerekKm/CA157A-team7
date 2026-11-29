@@ -9,7 +9,7 @@ import java.util.List;
 
 public class DiscussionDAO {
 
-    public record Progress(int season, int unit) {}
+    public record Progress(int season, int unit, String status) {}
 
     public List<DiscussionThread> getThreadsForGroup(int groupId)
             throws SQLException, ClassNotFoundException {
@@ -46,6 +46,24 @@ public class DiscussionDAO {
             }
         }
 
+        return threads;
+    }
+
+    public List<DiscussionThread> getThreadsForGroup(int groupId, int mediaId)
+            throws SQLException, ClassNotFoundException {
+        String sql = "SELECT d.*, u.username FROM discussionthread d " +
+                     "JOIN user u ON d.creator_id = u.user_id " +
+                     "WHERE d.group_id = ? AND d.media_id = ? " +
+                     "ORDER BY d.thread_id DESC";
+        List<DiscussionThread> threads = new ArrayList<>();
+        try (Connection con = DatabaseCon.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, groupId);
+            ps.setInt(2, mediaId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) threads.add(threadFrom(rs));
+            }
+        }
         return threads;
     }
 
@@ -191,7 +209,7 @@ public class DiscussionDAO {
 
     public Progress getProgress(int userId, int mediaId)
             throws SQLException, ClassNotFoundException {
-        String sql = "SELECT current_season, current_unit FROM tracks " +
+        String sql = "SELECT current_season, current_unit, status FROM tracks " +
                      "WHERE owner_id = ? AND media_id = ?";
         try (Connection con = DatabaseCon.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
@@ -200,11 +218,12 @@ public class DiscussionDAO {
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     return new Progress(rs.getInt("current_season"),
-                                        rs.getInt("current_unit"));
+                                        rs.getInt("current_unit"),
+                                        rs.getString("status"));
                 }
             }
         }
-        return new Progress(0, 0);
+        return new Progress(0, 0, null);
     }
 
     public boolean createThread(
@@ -289,17 +308,24 @@ public class DiscussionDAO {
             "DELETE FROM discussionthread WHERE thread_id = ?";
 
         try (Connection con = DatabaseCon.getConnection()) {
-
-            try (PreparedStatement ps =
-                    con.prepareStatement(deleteMessages)) {
-                ps.setInt(1, threadId);
-                ps.executeUpdate();
-            }
-
-            try (PreparedStatement ps =
-                    con.prepareStatement(deleteThread)) {
-                ps.setInt(1, threadId);
-                return ps.executeUpdate() == 1;
+            con.setAutoCommit(false);
+            try {
+                try (PreparedStatement ps = con.prepareStatement(deleteMessages)) {
+                    ps.setInt(1, threadId);
+                    ps.executeUpdate();
+                }
+                boolean deleted;
+                try (PreparedStatement ps = con.prepareStatement(deleteThread)) {
+                    ps.setInt(1, threadId);
+                    deleted = ps.executeUpdate() == 1;
+                }
+                con.commit();
+                return deleted;
+            } catch (SQLException ex) {
+                con.rollback();
+                throw ex;
+            } finally {
+                con.setAutoCommit(true);
             }
         }
     }
@@ -319,17 +345,18 @@ public class DiscussionDAO {
         }
     }
 
-    public boolean hideMessage(int messageId)
+    public boolean hideMessage(int messageId, int moderatorId)
             throws SQLException, ClassNotFoundException {
 
         String sql =
-            "UPDATE message SET is_hidden = 1 " +
+            "UPDATE message SET is_hidden = 1, hidden_by = ? " +
             "WHERE message_id = ?";
 
         try (Connection con = DatabaseCon.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
 
-            ps.setInt(1, messageId);
+            ps.setInt(1, moderatorId);
+            ps.setInt(2, messageId);
 
             return ps.executeUpdate() == 1;
         }

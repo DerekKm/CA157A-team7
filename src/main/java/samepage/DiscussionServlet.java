@@ -48,7 +48,9 @@ public class DiscussionServlet extends HttpServlet {
                 return;
             }
 
-            List<DiscussionThread> threads = discussionDAO.getThreadsForGroup(groupId);
+            List<DiscussionThread> threads = selectedMediaId == null
+                    ? discussionDAO.getThreadsForGroup(groupId)
+                    : discussionDAO.getThreadsForGroup(groupId, selectedMediaId);
             DiscussionThread selectedThread = null;
             List<DiscussionMessage> messages = null;
             String threadText = request.getParameter("threadId");
@@ -137,12 +139,17 @@ public class DiscussionServlet extends HttpServlet {
                             "Media is not shared with this group.");
                     return;
                 }
+                boolean spoiler = "true".equals(request.getParameter("isSpoiler"));
                 String title = required(request.getParameter("title"), 45);
                 String topic = optional(request.getParameter("topic"), 45);
                 Integer season = optionalSeason(request.getParameter("spoilerSeason"));
-                String unit = optional(request.getParameter("spoilerUnit"), 45);
+                String unit = optionalUnit(request.getParameter("spoilerUnit"));
+                if (spoiler && season == null && unit == null) {
+                    throw new IllegalArgumentException(
+                            "A spoiler requires a season or episode/chapter threshold.");
+                }
                 discussionDAO.createThread(groupId, mediaId, userId, title, topic,
-                        "true".equals(request.getParameter("isSpoiler")), season, unit);
+                        spoiler, season, unit);
                 redirectGroup(request, response, groupId, mediaId);
                 return;
             }
@@ -152,7 +159,7 @@ public class DiscussionServlet extends HttpServlet {
                 DiscussionThread thread = requireThread(threadId, userId);
                 String content = required(request.getParameter("content"), 200);
                 Integer season = optionalSeason(request.getParameter("spoilerSeason"));
-                String unit = optional(request.getParameter("spoilerUnit"), 45);
+                String unit = optionalUnit(request.getParameter("spoilerUnit"));
                 discussionDAO.createMessage(threadId, userId, content, season, unit);
                 redirectThread(request, response, thread);
                 return;
@@ -187,7 +194,7 @@ public class DiscussionServlet extends HttpServlet {
                         forbidden(response, "Only moderators can hide messages.");
                         return;
                     }
-                    discussionDAO.hideMessage(messageId);
+                    discussionDAO.hideMessage(messageId, userId);
                 } else {
                     if (message.getAuthorId() != userId && !moderator) {
                         forbidden(response, "You can only delete your own messages.");
@@ -199,6 +206,9 @@ public class DiscussionServlet extends HttpServlet {
                 return;
             }
             response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Unknown action.");
+        } catch (AccessDeniedException ex) {
+            response.sendRedirect(request.getContextPath() +
+                    "/groups?status=groupUnavailable");
         } catch (IllegalArgumentException ex) {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST, ex.getMessage());
         } catch (Exception ex) {
@@ -210,14 +220,14 @@ public class DiscussionServlet extends HttpServlet {
         DiscussionThread thread = discussionDAO.getThread(threadId);
         if (thread == null ||
                 groupDAO.getGroupForUser(userId, thread.getGroupId()) == null) {
-            throw new IllegalArgumentException("Discussion not found or access denied.");
+            throw new AccessDeniedException();
         }
         return thread;
     }
 
     private void requireGroupMember(int userId, int groupId) throws Exception {
         if (groupDAO.getGroupForUser(userId, groupId) == null) {
-            throw new IllegalArgumentException("Group not found or access denied.");
+            throw new AccessDeniedException();
         }
     }
 
@@ -225,6 +235,7 @@ public class DiscussionServlet extends HttpServlet {
             throws Exception {
         if (season == null && (unit == null || unit.isBlank())) return true;
         DiscussionDAO.Progress progress = discussionDAO.getProgress(userId, mediaId);
+        if ("completed".equalsIgnoreCase(progress.status())) return true;
         int requiredSeason = season == null ? 0 : season;
         int requiredUnit = numericUnit(unit);
         return progress.season() > requiredSeason ||
@@ -260,6 +271,20 @@ public class DiscussionServlet extends HttpServlet {
         return result;
     }
 
+    private static String optionalUnit(String value) {
+        String result = value == null ? "" : value.trim();
+        if (result.isEmpty()) return null;
+        if (result.length() > 45) {
+            throw new IllegalArgumentException("Episode/chapter must be 45 characters or fewer.");
+        }
+        try {
+            if (Integer.parseInt(result) < 0) throw new NumberFormatException();
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException("Episode/chapter must be a nonnegative integer.");
+        }
+        return result;
+    }
+
     private static Integer userId(HttpSession session) {
         return session != null && session.getAttribute("user_id") instanceof Integer
                 ? (Integer) session.getAttribute("user_id") : null;
@@ -282,6 +307,10 @@ public class DiscussionServlet extends HttpServlet {
     private static void forbidden(HttpServletResponse response, String message)
             throws IOException {
         response.sendError(HttpServletResponse.SC_FORBIDDEN, message);
+    }
+
+    private static class AccessDeniedException extends Exception {
+        private static final long serialVersionUID = 1L;
     }
 
     private void redirectGroup(HttpServletRequest request,
