@@ -80,6 +80,36 @@ public class GroupsServlet extends HttpServlet {
 
             request.setAttribute("group", group);
             request.setAttribute("canEdit", canEdit);
+            
+            request.setAttribute(
+            	    "isOwner",
+            	    dao.isGroupOwner(userId, groupId)
+            	);
+
+            	request.setAttribute(
+            	    "groupMembers",
+            	    dao.getGroupMembers(groupId)
+            	);
+            	
+            	String memberSearch = request.getParameter("memberSearch");
+
+            	if (memberSearch == null) {
+            	    memberSearch = "";
+            	}
+
+            	memberSearch = memberSearch.trim();
+
+            	request.setAttribute("memberSearch", memberSearch);
+
+            	if (dao.isGroupOwner(userId, groupId)
+            	        && !memberSearch.isEmpty()
+            	        && memberSearch.length() <= 45) {
+
+            	    request.setAttribute(
+            	        "userSearchResults",
+            	        dao.searchUsers(userId, groupId, memberSearch)
+            	    );
+            	}
 
             request.setAttribute(
                 "groupMedia",
@@ -199,6 +229,121 @@ public class GroupsServlet extends HttpServlet {
                 response.sendRedirect(
                     request.getContextPath() +
                     "/groups?groupId=" + groupId
+                );
+                return;
+            }
+            
+         // Delete a group.
+            if ("deleteGroup".equals(action)) {
+
+                int groupId = positiveId(
+                    request.getParameter("groupId")
+                );
+
+                if (!dao.isGroupOwner(userId, groupId)) {
+
+                    response.sendError(
+                        HttpServletResponse.SC_FORBIDDEN,
+                        "Only the owner can delete this group."
+                    );
+                    return;
+                }
+
+                if (!dao.deleteGroup(groupId)) {
+
+                    response.sendError(
+                        HttpServletResponse.SC_NOT_FOUND,
+                        "Unable to delete group."
+                    );
+                    return;
+                }
+
+                response.sendRedirect(
+                    request.getContextPath() + "/groups"
+                );
+                return;
+            }
+
+            // Add a new member.
+            if ("addMember".equals(action)) {
+
+                int groupId = positiveId(
+                    request.getParameter("groupId")
+                );
+
+                if (!dao.isGroupOwner(userId, groupId)) {
+
+                    response.sendError(
+                        HttpServletResponse.SC_FORBIDDEN,
+                        "Only the owner can add members."
+                    );
+                    return;
+                }
+
+                String username = request.getParameter("username");
+
+                username = username == null
+                    ? "" : username.trim();
+
+                if (username.isEmpty() || username.length() > 45) {
+
+                    response.sendError(
+                        HttpServletResponse.SC_BAD_REQUEST,
+                        "Invalid username."
+                    );
+                    return;
+                }
+
+                boolean added = dao.addGroupMember(
+                    userId, groupId, username
+                );
+
+                response.sendRedirect(
+                    request.getContextPath() +
+                    "/groups?groupId=" + groupId +
+                    "&status=" +
+                    (added ? "memberAdded" : "memberNotAdded")
+                );
+
+                return;
+            }
+
+            // Leave a group.
+            if ("leaveGroup".equals(action)) {
+
+                int groupId = positiveId(
+                    request.getParameter("groupId")
+                );
+
+                if (dao.getGroupForUser(userId, groupId) == null) {
+
+                    response.sendError(
+                        HttpServletResponse.SC_NOT_FOUND,
+                        "Group not found."
+                    );
+                    return;
+                }
+
+                if (dao.isGroupOwner(userId, groupId)) {
+
+                    response.sendError(
+                        HttpServletResponse.SC_FORBIDDEN,
+                        "The owner cannot leave their own group."
+                    );
+                    return;
+                }
+
+                if (!dao.leaveGroup(userId, groupId)) {
+
+                    response.sendError(
+                        HttpServletResponse.SC_BAD_REQUEST,
+                        "Unable to leave group."
+                    );
+                    return;
+                }
+
+                response.sendRedirect(
+                    request.getContextPath() + "/groups"
                 );
                 return;
             }

@@ -3,29 +3,18 @@
 -- Host: 127.0.0.1    Database: samepage
 -- ------------------------------------------------------
 -- Server version	26.7.0
+USE samepage;
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
 /*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
-/*!50503 SET NAMES utf8 */;
+/*!50503 SET NAMES utf8mb4 */;
 /*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
 /*!40103 SET TIME_ZONE='+00:00' */;
 /*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
 /*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
 /*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
 /*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
-SET @MYSQLDUMP_TEMP_LOG_BIN = @@SESSION.SQL_LOG_BIN;
-SET @@SESSION.SQL_LOG_BIN= 0;
-
---
--- GTID state at the beginning of the backup 
---
-
-SET @@GLOBAL.GTID_PURGED=/*!80000 '+'*/ '36a8fb69-a65b-11f1-bbe4-700810d834c4:1-245';
-
---
--- Table structure for table `announcement`
---
 
 DROP TABLE IF EXISTS `announcement`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -399,7 +388,6 @@ LOCK TABLES `user` WRITE;
 INSERT INTO `user` VALUES (0000000001,'Derek','derek01','derek@example.com','pbkdf2$200000$J664WOFeyQuINQrgx6cW1A$_VPPN28vv_vFRzObUpcLHwWZNO3LpvhI9ozWNmnYva0','Tech enthusiast','member','/img/u1.png','2025-01-10 00:00:00'),(0000000002,'Sara K','sara_k','sara@example.com','hash_abc2','Movie lover','member','/img/u2.png','2025-02-14 00:00:00'),(0000000003,'Mike','mike_dev','mike@example.com','hash_abc3','Coder & gamer','admin','/img/u3.png','2025-03-01 00:00:00'),(0000000004,'Luna','luna_star','luna@example.com','hash_abc4','Sci-fi addict','member','/img/u4.png','2025-03-22 00:00:00'),(0000000005,'John','johnny','john@example.com','hash_abc5','Anime fan','member','/img/u5.png','2025-04-05 00:00:00'),(0000000006,'Alex R','alex_r','alex@example.com','hash_abc6','Fantasy reader','member','/img/u6.png','2025-04-20 00:00:00'),(0000000007,'Tina','tina_m','tina@example.com','hash_abc7','Drama watcher','moderator','/img/u7.png','2025-05-01 00:00:00'),(0000000008,'Rob','robbie','rob@example.com','hash_abc8','Documentary fan','member','/img/u8.png','2025-05-18 00:00:00'),(0000000009,'Kevin','kevin_p','kevin@example.com','hash_abc9','Comics & TV','member','/img/u9.png','2025-06-02 00:00:00'),(0000000010,'Nina','nina_v','nina@example.com','hash_abc10','Horror fan','member','/img/u10.png','2025-06-20 00:00:00');
 /*!40000 ALTER TABLE `user` ENABLE KEYS */;
 UNLOCK TABLES;
-SET @@SESSION.SQL_LOG_BIN = @MYSQLDUMP_TEMP_LOG_BIN;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
@@ -410,4 +398,4 @@ SET @@SESSION.SQL_LOG_BIN = @MYSQLDUMP_TEMP_LOG_BIN;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-11-28 14:56:09
+-- Dump completed on 2026-11-28 14:17:52

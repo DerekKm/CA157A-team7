@@ -6,6 +6,8 @@
 <%@ page import="samepage.GroupDAO.GroupInfo" %>
 <%@ page import="samepage.Media" %>
 <%@ page import="jakarta.servlet.http.HttpSession" %>
+<%@ page import="samepage.GroupDAO.GroupMember" %>
+<%@ page import="samepage.GroupDAO.UserSearchResult" %>
 
 <%!
     private String escapeHtml(String value) {
@@ -44,6 +46,22 @@
 
     boolean canEdit =
         Boolean.TRUE.equals(request.getAttribute("canEdit"));
+    
+    boolean isOwner =
+    	    Boolean.TRUE.equals(request.getAttribute("isOwner"));
+
+    List<GroupMember> groupMembers =
+    	   (List<GroupMember>) request.getAttribute("groupMembers");
+    String memberSearch =
+    	    (String) request.getAttribute("memberSearch");
+
+    	if (memberSearch == null) {
+    	    memberSearch = "";
+    	}
+
+    	List<UserSearchResult> userSearchResults =
+    	    (List<UserSearchResult>)
+    	        request.getAttribute("userSearchResults");
 
     HttpSession activeSession = request.getSession(false);
 
@@ -64,6 +82,13 @@
     }
     if ("missing".equals(status)) {
         message = "Media was not found in the group.";
+    }
+    if ("memberAdded".equals(status)) {
+        message = "Member added successfully.";
+    }
+
+    if ("memberNotAdded".equals(status)) {
+        message = "User not found or already in this group.";
     }
 %>
 
@@ -231,6 +256,66 @@
                 flex-direction: column;
             }
         }
+        
+        .gm-members {
+		    background: var(--surface);
+		    border: 1px solid var(--border);
+		    border-radius: 16px;
+		    padding: 25px;
+		    margin-bottom: 30px;
+		}
+		
+		.gm-members h2 {
+		    margin-bottom: 18px;
+		}
+		
+		.gm-member-row {
+		    display: flex;
+		    align-items: center;
+		    justify-content: space-between;
+		    padding: 12px 0;
+		    border-bottom: 1px solid var(--border);
+		}
+		
+		.gm-member-role {
+		    color: var(--muted);
+		    font-size: 14px;
+		}
+		
+		.gm-add-member {
+		    display: flex;
+		    flex-wrap: wrap;
+		    gap: 12px;
+		    margin-top: 20px;
+		}
+		
+		.gm-add-member input {
+		    flex: 1;
+		    min-width: 180px;
+		}
+		
+		.gm-group-actions {
+		    display: flex;
+		    gap: 12px;
+		    margin-top: 20px;
+		}
+		
+		.gm-danger-btn {
+		    background: transparent;
+		    border: 1px solid #ef4444;
+		    color: #ef4444;
+		    padding: 10px 18px;
+		    border-radius: 8px;
+		    font-weight: 600;
+		    cursor: pointer;
+		}
+		
+		.gm-danger-btn:hover {
+		    background: #ef4444;
+		    color: white;
+		}
+        
+        
     </style>
 </head>
 
@@ -308,6 +393,188 @@
                     <%= escapeHtml(message) %>
                 </p>
             <% } %>
+            
+            <!-- GROUP MEMBERS -->
+			<section class="gm-members">
+			
+			    <h2>
+			        Group Members
+			        (<%= groupMembers == null
+			            ? 0 : groupMembers.size() %>)
+			    </h2>
+			
+			    <% if (groupMembers != null) { %>
+			
+			        <% for (GroupMember member : groupMembers) { %>
+			
+			            <div class="gm-member-row">
+			
+			                <strong>
+			                    <%= escapeHtml(member.username()) %>
+			                </strong>
+			
+			                <span class="gm-member-role">
+			                    <%= member.owner()
+			                        ? "Owner" : "Member" %>
+			                </span>
+			
+			            </div>
+			
+			        <% } %>
+			
+			    <% } %>
+			
+			    <% if (isOwner) { %>
+			
+			        <!-- SEARCH FOR MEMBERS -->
+					<form class="gm-add-member"
+					      action="<%= ctx %>/groups"
+					      method="get">
+					
+					    <input type="hidden"
+					           name="groupId"
+					           value="<%= group.groupId() %>">
+					
+					    <input class="gm-search"
+					           type="text"
+					           name="memberSearch"
+					           value="<%= escapeHtml(memberSearch) %>"
+					           placeholder="Search by name or username..."
+					           maxlength="45"
+					           required>
+					
+					    <button class="sp-btn" type="submit">
+					        Search
+					    </button>
+					
+					</form>
+					
+					<!-- USER SEARCH RESULTS -->
+					<% if (!memberSearch.isEmpty()
+					        && userSearchResults != null) { %>
+					
+					    <h3 style="margin-top: 20px;">
+					        Search Results
+					    </h3>
+					
+					    <% if (userSearchResults.isEmpty()) { %>
+					
+					        <p class="gm-member-role">
+					            No matching users found.
+					        </p>
+					
+					    <% } %>
+					
+					    <% for (UserSearchResult result : userSearchResults) { %>
+					
+					        <div class="gm-member-row">
+					
+					            <div>
+					                <strong>
+					                    <%= escapeHtml(result.displayName()) %>
+					                </strong>
+					
+					                <div class="gm-member-role">
+					                    @<%= escapeHtml(result.username()) %>
+					                </div>
+					            </div>
+					
+					            <form action="<%= ctx %>/groups"
+					                  method="post">
+					
+					                <input type="hidden"
+					                       name="csrfToken"
+					                       value="<%= escapeHtml(csrf) %>">
+					
+					                <input type="hidden"
+					                       name="action"
+					                       value="addMember">
+					
+					                <input type="hidden"
+					                       name="groupId"
+					                       value="<%= group.groupId() %>">
+					
+					                <input type="hidden"
+					                       name="username"
+					                       value="<%= escapeHtml(result.username()) %>">
+					
+					                <button class="sp-btn" type="submit">
+					                    + Add
+					                </button>
+					
+					            </form>
+					
+					        </div>
+					
+					    <% } %>
+					
+					<% } %>
+			
+			        <!-- DELETE GROUP -->
+			        <div class="gm-group-actions">
+			
+			            <form action="<%= ctx %>/groups"
+			                  method="post"
+			                  onsubmit="return confirm(
+			                      'Delete this group and all its shared content?'
+			                  );">
+			
+			                <input type="hidden"
+			                       name="csrfToken"
+			                       value="<%= escapeHtml(csrf) %>">
+			
+			                <input type="hidden"
+			                       name="action"
+			                       value="deleteGroup">
+			
+			                <input type="hidden"
+			                       name="groupId"
+			                       value="<%= group.groupId() %>">
+			
+			                <button class="gm-danger-btn"
+			                        type="submit">
+			                    Delete Group
+			                </button>
+			
+			            </form>
+			
+			        </div>
+			
+			    <% } else { %>
+			
+			        <!-- LEAVE GROUP -->
+			        <div class="gm-group-actions">
+			
+			            <form action="<%= ctx %>/groups"
+			                  method="post"
+			                  onsubmit="return confirm(
+			                      'Are you sure you want to leave this group?'
+			                  );">
+			
+			                <input type="hidden"
+			                       name="csrfToken"
+			                       value="<%= escapeHtml(csrf) %>">
+			
+			                <input type="hidden"
+			                       name="action"
+			                       value="leaveGroup">
+			
+			                <input type="hidden"
+			                       name="groupId"
+			                       value="<%= group.groupId() %>">
+			
+			                <button class="gm-danger-btn"
+			                        type="submit">
+			                    Leave Group
+			                </button>
+			
+			            </form>
+			
+			        </div>
+			
+			    <% } %>
+			
+			</section>
 
             <!-- SEARCH AND ADD MEDIA -->
             
